@@ -95,6 +95,7 @@ import {
   registerStandardBlockContextMenus,
 } from "./ui/contextMenu";
 import { initClassesUI } from "./ui/classes";
+import { AUTO_SHADOW_MARKER, ensureInputShadows } from "./ui/autoShadows";
 import { initStudentTasksUI } from "./ui/studentTasks";
 import { initNotificationsUI } from "./ui/notifications";
 import { initFeedbackUI } from "./ui/feedback";
@@ -1673,94 +1674,6 @@ function refreshWorkspaceWithCustomToolbox() {
   }
 
   if (ws) {
-    let __ensuringInputShadows = false;
-    const ensureInputShadows = () => {
-      if (__ensuringInputShadows) return;
-      __ensuringInputShadows = true;
-      const eventsApi = (Blockly as any).Events;
-      const hadEventsApi =
-        eventsApi &&
-        typeof eventsApi.disable === "function" &&
-        typeof eventsApi.enable === "function";
-      try {
-        if (hadEventsApi) eventsApi.disable();
-        const cleanupOrphanAutoShadows = () => {
-          const all = ws.getAllBlocks(false);
-          for (const b of all) {
-            const anyB = b as any;
-            const isShadow =
-              typeof anyB.isShadow === "function" ? anyB.isShadow() : false;
-            if (!isShadow) continue;
-            if (anyB.data !== "__auto_shadow_placeholder__") continue;
-            const parent =
-              typeof anyB.getParent === "function" ? anyB.getParent() : null;
-            if (parent) continue;
-            try {
-              b.dispose(false);
-            } catch {}
-          }
-        };
-
-        cleanupOrphanAutoShadows();
-
-        // Тень для пустого слота динамического блока: [тип, поле, значение].
-        const autoShadowSpec = (
-          type: string,
-          inputName: unknown,
-        ): [string, string, string] | null => {
-          if (typeof inputName !== "string") return null;
-          if (/^ADD\d+$/.test(inputName)) {
-            if (type === "lists_create_with") return ["math_number", "NUM", "0"];
-            if (type === "text_join") return ["text", "TEXT", ""];
-            return null;
-          }
-          if (type !== "dict_create_with") return null;
-          if (/^KEY\d+$/.test(inputName)) return ["text", "TEXT", "a"];
-          if (/^VALUE\d+$/.test(inputName)) return ["math_number", "NUM", "1"];
-          return null;
-        };
-
-        const blocks = ws.getAllBlocks(false);
-        for (const b of blocks) {
-          const t = (b as any).type;
-
-          const inputList = (b as any).inputList as Blockly.Input[] | undefined;
-          if (!Array.isArray(inputList)) continue;
-          for (const input of inputList) {
-            const spec = autoShadowSpec(t, (input as any)?.name);
-            if (!spec) continue;
-            const [shadowType, shadowFieldName, shadowFieldValue] = spec;
-            const conn = (input as any)
-              ?.connection as Blockly.Connection | null;
-            if (!conn || typeof (conn as any).targetBlock !== "function")
-              continue;
-            if ((conn as any).targetBlock()) continue;
-            const shadow = ws.newBlock(shadowType) as any;
-            if (typeof shadow.setShadow === "function") shadow.setShadow(true);
-            shadow.data = "__auto_shadow_placeholder__";
-            if (
-              typeof shadow.setFieldValue === "function" &&
-              shadowFieldName &&
-              shadowFieldValue !== null
-            ) {
-              shadow.setFieldValue(shadowFieldValue, shadowFieldName);
-            }
-            if (typeof shadow.initSvg === "function") shadow.initSvg();
-            if (typeof shadow.render === "function") shadow.render();
-            const outConn =
-              shadow.outputConnection as Blockly.Connection | null;
-            if (outConn && typeof outConn.connect === "function") {
-              outConn.connect(conn);
-            }
-          }
-        }
-      } catch {
-      } finally {
-        if (hadEventsApi) eventsApi.enable();
-        __ensuringInputShadows = false;
-      }
-    };
-
     const mediaPath =
       ((ws as any).options?.pathToMedia as string | undefined) ||
       ((ws as any).options?.media as string | undefined) ||
@@ -1818,13 +1731,13 @@ function refreshWorkspaceWithCustomToolbox() {
             const isShadow =
               typeof anyB.isShadow === "function" ? anyB.isShadow() : false;
             if (isShadow) return false;
-            if (anyB.data === "__auto_shadow_placeholder__") return false;
+            if (anyB.data === AUTO_SHADOW_MARKER) return false;
             return true;
           });
           if (hasRealCreated) playClickSound();
         } catch {}
       }
-      ensureInputShadows();
+      ensureInputShadows(ws);
       // Авто-разворачивание и инициализация мультитекстового поля
 
       // Держим Ace в синхронизации (без авто-выполнения)
