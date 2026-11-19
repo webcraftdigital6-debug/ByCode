@@ -721,7 +721,7 @@ const TOPIC_CONTENT: Record<GlossaryTopicId, () => string> = {
       "A function is a named piece of a program: you describe the actions once and run them by name as many times as needed."
     )}</p>` +
     partsList([
-      [t("определение", "definition"), t("описание функции — блок «создать функцию …»", "writing the function body — the “create a function …” block")],
+      [t("определение", "definition"), t("описание функции — фигура «чтобы …»", "writing the function body — the “to …” puzzle")],
       [t("вызов", "call"), t("запуск функции по имени — блок вызова", "running the function by name — the call block")],
       [t("параметр", "parameter"), t("внутренняя переменная функции, получает значение при вызове", "a variable inside the function, gets its value at call time")],
       [t("аргумент", "argument"), t("конкретное значение, которое передают при вызове", "the actual value passed at the call site")],
@@ -748,8 +748,8 @@ const TOPIC_CONTENT: Record<GlossaryTopicId, () => string> = {
       t("Печатают результат вместо возврата, когда значение нужно использовать дальше.", "Printing the result instead of returning it when the value is needed later."),
     ]) +
     blocklyNote(t(
-      "В Blockly: категория «Функции» — блок-фигура «создать функцию …», параметры добавляются через шестерёнку; блок вызова появляется в той же категории.",
-      "In Blockly: the Functions category — the “create a function …” puzzle block, parameters are added via the gear; the call block appears in the same category."
+      "В Blockly: категория «Функции» — фигура «чтобы …», параметры добавляются через шестерёнку; блок вызова появляется в той же категории.",
+      "In Blockly: the Functions category — the “to …” puzzle block, parameters are added via the gear; the call block appears in the same category."
     )),
 
   nested_loops: () =>
