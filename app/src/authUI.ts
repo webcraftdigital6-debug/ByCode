@@ -5,6 +5,7 @@ import {
   logout,
   getCurrentUser,
 } from "./authClient";
+import { apiUrl } from "./api";
 
 // UI для авторизации: модалка логина/регистрации и отображение статуса пользователя
 function byId<T extends HTMLElement = HTMLElement>(id: string): T | null {
@@ -38,7 +39,7 @@ async function syncOAuthProviders(): Promise<void> {
   if (!container) return;
   let providers: Record<string, boolean> = {};
   try {
-    const res = await fetch("/api/auth/providers", { credentials: "include" });
+    const res = await fetch(apiUrl("/api/auth/providers"), { credentials: "include" });
     const data = (await res.json().catch(() => ({}))) as {
       providers?: Record<string, boolean>;
     };

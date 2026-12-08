@@ -84,6 +84,16 @@ function finishDebug() {
 function startDebug(startMode: number) {
   const ws = getWorkspace();
   if (!ws) return;
+  if (!window.crossOriginIsolated) {
+    const el = getOutputEl();
+    if (el) {
+      const line = document.createElement("div");
+      line.textContent =
+        "Отладчик недоступен: страница не изолирована (нет COOP/COEP)";
+      el.appendChild(line);
+    }
+    return;
+  }
   if (active) {
     // Уже выполняется — просто меняем режим
     setMode(startMode);

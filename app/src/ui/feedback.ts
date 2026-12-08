@@ -5,6 +5,7 @@
 
 import { getAppLang } from "../localization";
 import { isAuthenticated, getCurrentUser } from "../authClient";
+import { apiUrl } from "../api";
 
 type FeedbackType = "bug" | "idea" | "question" | "other";
 
@@ -30,7 +31,7 @@ async function sendFeedback(payload: {
   email: string;
   page: string;
 }): Promise<{ ok: boolean; delivered: boolean }> {
-  const res = await fetch("/api/feedback", {
+  const res = await fetch(apiUrl("/api/feedback"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",

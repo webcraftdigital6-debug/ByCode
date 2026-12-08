@@ -6,6 +6,7 @@
 
 import { addAuthChangeListener, isAuthenticated } from "../authClient";
 import { getAppLang } from "../localization";
+import { apiUrl } from "../api";
 
 export interface TaskCompletedPayload {
   student_id?: string;
@@ -78,7 +79,7 @@ export async function fetchNotifications(): Promise<{
   notifications: AppNotification[];
   unread: number;
 }> {
-  const res = await fetch("/api/notifications", { credentials: "include" });
+  const res = await fetch(apiUrl("/api/notifications"), { credentials: "include" });
   const data = (await res.json().catch(() => ({}))) as {
     notifications?: AppNotification[];
     unread?: number;
@@ -93,7 +94,7 @@ export async function fetchNotifications(): Promise<{
 
 export async function markNotificationsRead(): Promise<void> {
   try {
-    await fetch("/api/notifications/read", {
+    await fetch(apiUrl("/api/notifications/read"), {
       method: "POST",
       credentials: "include",
     });

@@ -6,6 +6,7 @@
 
 import { addAuthChangeListener, isAuthenticated } from "../authClient";
 import { getAppLang } from "../localization";
+import { apiUrl } from "../api";
 import {
   getBillingState,
   upgradeWithPromoCode,
@@ -71,7 +72,7 @@ async function api<T>(
   method: string,
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     credentials: "include",

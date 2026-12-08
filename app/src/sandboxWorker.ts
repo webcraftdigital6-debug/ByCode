@@ -65,6 +65,11 @@ function highlightBlock(id: unknown) {
 
 // Синхронный ввод с использованием SharedArrayBuffer и Atomics.wait в воркере
 function syncInput(prompt: string): string {
+  if (!self.crossOriginIsolated) {
+    throw new Error(
+      "Ввод недоступен: страница не изолирована (нет COOP/COEP)",
+    );
+  }
   try {
     const headerBytes = 8; // 2 * Int32: [status, length]
     const capacity = 4096; // максимум символов ввода

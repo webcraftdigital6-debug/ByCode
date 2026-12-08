@@ -3,6 +3,8 @@
  * Сервер — источник истины (GET /api/billing/plan), здесь только типы и API-обёртка.
  */
 
+import { apiUrl } from "../api";
+
 export type PlanId = "free" | "pro";
 
 export interface PlanInfo {
@@ -91,7 +93,7 @@ async function fetchJson<T>(
   method: string,
   body?: unknown,
 ): Promise<T> {
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     credentials: "include",

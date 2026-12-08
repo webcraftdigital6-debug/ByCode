@@ -1,4 +1,6 @@
 // Клиентская обвязка авторизации: хранит текущего пользователя и работает с /api/auth/*
+import { apiUrl } from "./api";
+
 export type Provider = "google" | "yandex" | "github";
 
 export interface AuthUser {
@@ -45,7 +47,7 @@ function mapUser(data: unknown): AuthUser | null {
 
 export async function initAuth(): Promise<AuthUser | null> {
   try {
-    const res = await fetch("/api/auth/me", { credentials: "include" });
+    const res = await fetch(apiUrl("/api/auth/me"), { credentials: "include" });
     if (!res.ok) {
       currentUser = null;
       notify();
@@ -79,7 +81,7 @@ export function addAuthChangeListener(cb: Listener): () => void {
 
 export async function logout(): Promise<void> {
   try {
-    await fetch("/api/auth/logout", {
+    await fetch(apiUrl("/api/auth/logout"), {
       method: "POST",
       credentials: "include",
     });
@@ -91,14 +93,14 @@ export async function logout(): Promise<void> {
 
 export function loginWithProvider(provider: Provider) {
   // Редирект на OAuth-провайдера
-  window.location.href = `/api/auth/${provider}`;
+  window.location.href = apiUrl(`/api/auth/${provider}`);
 }
 
 export async function loginWithEmail(
   email: string,
   password: string,
 ): Promise<AuthUser | null> {
-  const res = await fetch("/api/auth/login", {
+  const res = await fetch(apiUrl("/api/auth/login"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",
@@ -127,7 +129,7 @@ export async function registerWithEmail(
   };
   const trimmed = name?.trim();
   if (trimmed) body.name = trimmed;
-  const res = await fetch("/api/auth/register", {
+  const res = await fetch(apiUrl("/api/auth/register"), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",

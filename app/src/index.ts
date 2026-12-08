@@ -122,6 +122,14 @@ import {
 
 // Добавлено: регистрация плагина угла
 import { registerFieldAngle } from "@blockly/field-angle";
+import {
+  ensureCrossOriginIsolated,
+  isolationReloadPending,
+} from "./coi";
+
+// Хостинг без COOP/COEP (GitHub Pages): ставим service worker и перезагружаем
+// страницу до инициализации рабочей области, чтобы не потерять данные.
+ensureCrossOriginIsolated();
 
 // Регистрируем поле угла до того, как начнём создавать блоки
 registerFieldAngle();
@@ -1927,6 +1935,7 @@ function hasUnsavedChanges(): boolean {
  * Обработчик события beforeunload для предупреждения о потере данных
  */
 function handleBeforeUnload(event: BeforeUnloadEvent): string | undefined {
+  if (isolationReloadPending) return undefined;
   if (hasUnsavedChanges()) {
     const lang = getAppLang();
     const message =

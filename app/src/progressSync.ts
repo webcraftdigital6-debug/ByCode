@@ -9,6 +9,7 @@
  */
 
 import { isAuthenticated } from "./authClient";
+import { apiUrl } from "./api";
 import type { TaskId } from "./tasks";
 import { markActivityToday } from "./ui/badges";
 
@@ -63,7 +64,7 @@ export function mergeProgress(
 
 async function fetchServerProgress(): Promise<TaskProgressMap | null> {
   try {
-    const res = await fetch("/api/progress", { credentials: "include" });
+    const res = await fetch(apiUrl("/api/progress"), { credentials: "include" });
     if (!res.ok) return null;
     const data = (await res.json()) as {
       progress?: Record<
@@ -89,7 +90,7 @@ async function pushServerProgress(
   entry: TaskProgressEntry,
 ): Promise<void> {
   try {
-    await fetch(`/api/progress/${encodeURIComponent(taskId)}`, {
+    await fetch(apiUrl(`/api/progress/${encodeURIComponent(taskId)}`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",

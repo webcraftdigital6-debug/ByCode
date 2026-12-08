@@ -29,7 +29,7 @@ describe("NODE_ENV=production", () => {
     );
     expect(raw).toMatch(/Secure/i);
     expect(raw).toContain("HttpOnly");
-    expect(raw).toMatch(/SameSite=Lax/i);
+    expect(raw).toMatch(/SameSite=None/i);
   });
 
   it("ошибка тела запроса не выдаёт стек и внутренний текст", async () => {

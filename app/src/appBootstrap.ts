@@ -1,4 +1,5 @@
 import * as Blockly from "blockly";
+import { apiUrl } from "./api";
 import { save as saveLocal, load as loadLocal } from "./serialization";
 
 // Типы провайдеров хранения
@@ -52,7 +53,7 @@ class ServerStorageProvider implements StorageProvider {
   kind: StorageKind = "server";
   async load(ws: Blockly.Workspace) {
     try {
-      const res = await fetch("/api/workspace", { credentials: "include" });
+      const res = await fetch(apiUrl("/api/workspace"), { credentials: "include" });
       if (!res.ok) return; // Нет сохранений на сервере или не авторизованы
       const payload = await res.json();
       const data = payload?.data ?? payload; // допускаем прямые данные
@@ -67,7 +68,7 @@ class ServerStorageProvider implements StorageProvider {
   async save(ws: Blockly.Workspace) {
     try {
       const data = Blockly.serialization.workspaces.save(ws);
-      await fetch("/api/workspace", {
+      await fetch(apiUrl("/api/workspace"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -86,7 +87,7 @@ provider = new LocalStorageProvider();
 
 async function isAuthedOnServer(): Promise<boolean> {
   try {
-    const res = await fetch("/api/auth/me", { credentials: "include" });
+    const res = await fetch(apiUrl("/api/auth/me"), { credentials: "include" });
     return res.ok;
   } catch {
     return false;

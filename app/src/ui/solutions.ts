@@ -1,7 +1,7 @@
 /**
  * Эталонные решения: показываются ученику только ПОСЛЕ верного
  * решения задачи («сравни с оптимальным»). Решения лежат в
- * /solutions/<taskId>.xml (копируются webpack'ом из solutions/).
+ * ./solutions/<taskId>.xml рядом со страницей (копируются webpack'ом из solutions/).
  *
  * Приниципы:
  * - решение недоступно до solve: кнопка появляется в фидбеке задачи
@@ -25,7 +25,7 @@ function t(ru: string, en: string): string {
  */
 export async function hasSolution(taskId: TaskId): Promise<boolean> {
   try {
-    const res = await fetch(`/solutions/${taskId}.xml`, {
+    const res = await fetch(`./solutions/${taskId}.xml`, {
       credentials: "omit",
     });
     return res.ok;
@@ -41,7 +41,7 @@ export async function hasSolution(taskId: TaskId): Promise<boolean> {
  */
 export async function showSolution(taskId: TaskId): Promise<boolean> {
   try {
-    const res = await fetch(`/solutions/${taskId}.xml`, {
+    const res = await fetch(`./solutions/${taskId}.xml`, {
       credentials: "omit",
     });
     if (!res.ok) return false;

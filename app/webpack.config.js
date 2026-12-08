@@ -1,4 +1,5 @@
 const path = require("path");
+const webpack = require("webpack");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const CopyWebpackPlugin = require("copy-webpack-plugin");
 
@@ -55,6 +56,13 @@ const config = {
     extensions: [".tsx", ".ts", ".js"],
   },
   plugins: [
+    // База API для сборки на отдельном домене (GitHub Pages). Пустая строка —
+    // запросы идут на свой домен (dev-прокси, раздача с сервера).
+    new webpack.DefinePlugin({
+      "process.env.API_BASE_URL": JSON.stringify(
+        process.env.API_BASE_URL || "",
+      ),
+    }),
     // Generate the HTML index page based on our template.
     // This will output the same index page with the bundle we
     // created above added in a script tag.
@@ -97,6 +105,8 @@ const config = {
         { from: ".htaccess", to: ".htaccess", toType: "file" },
         // Тот же набор заголовков для Cloudflare Pages (читает _headers из вывода сборки)
         { from: "_headers", to: "_headers", toType: "file" },
+        // Service worker: добавляет COOP/COEP на хостингах без своих заголовков
+        { from: "src/coi-sw.js", to: "coi-sw.js", toType: "file" },
       ],
     }),
   ],

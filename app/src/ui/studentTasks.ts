@@ -5,6 +5,7 @@
 
 import { addAuthChangeListener, isAuthenticated } from "../authClient";
 import { getAppLang } from "../localization";
+import { apiUrl } from "../api";
 import type { TaskId } from "../tasks";
 
 interface StudentTask {
@@ -36,7 +37,7 @@ function t(ru: string, en: string): string {
 }
 
 async function fetchStudentTasks(): Promise<StudentTask[]> {
-  const res = await fetch("/api/student/tasks", { credentials: "include" });
+  const res = await fetch(apiUrl("/api/student/tasks"), { credentials: "include" });
   const data = (await res.json().catch(() => ({}))) as {
     tasks?: StudentTask[];
     error?: string;

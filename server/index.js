@@ -20,6 +20,11 @@ const PORT = parseInt(process.env.PORT || "4000", 10);
 const SESSION_COOKIE = "bc_sid";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 дней
 const IS_PROD = process.env.NODE_ENV === "production";
+// Фронтенд может жить на другом домене (GitHub Pages) — этому origin'у
+// разрешены запросы с куками.
+const CORS_ORIGIN =
+  process.env.CORS_ORIGIN || "https://webcraftdigital6-debug.github.io";
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const app = express();
 app.set("trust proxy", 1);
@@ -31,6 +36,35 @@ app.use((req, res, next) => {
     res.setHeader("Cross-Origin-Embedder-Policy", "require-corp");
     res.setHeader("Origin-Agent-Cluster", "?1");
   } catch {}
+  next();
+});
+
+// ---------- CORS и CSRF для /api ----------
+// Куки сессии уходят на кросс-доменный запрос, поэтому Origin проверяется явно:
+// чужой сайт не должен уметь выполнять действия от имени пользователя.
+app.use("/api", (req, res, next) => {
+  const origin = req.headers.origin;
+  const selfOrigin = `${req.protocol}://${req.get("host")}`;
+  const allowed = !!origin && (origin === CORS_ORIGIN || origin === selfOrigin);
+
+  res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
+  res.vary("Origin");
+  if (allowed) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader(
+      "Access-Control-Allow-Methods",
+      "GET,HEAD,POST,PUT,DELETE,OPTIONS",
+    );
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+
+  if (req.method === "OPTIONS") return res.status(204).end();
+
+  // Origin отсутствует у небраузерных клиентов — их не отклоняем.
+  if (!SAFE_METHODS.has(req.method) && origin && !allowed) {
+    return res.status(403).json({ error: "Cross-origin request rejected" });
+  }
   next();
 });
 
@@ -73,7 +107,9 @@ function requireAuth(req, res, next) {
 function setSessionCookie(res, sid) {
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
-    sameSite: "lax",
+    // В проде сессия нужна и кросс-доменным запросам (фронтенд на GitHub Pages),
+    // а SameSite=None браузер принимает только вместе с Secure.
+    sameSite: IS_PROD ? "none" : "lax",
     secure: IS_PROD,
     maxAge: SESSION_TTL_MS,
     path: "/",
