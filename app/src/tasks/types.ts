@@ -12,7 +12,12 @@ export type InitTaskValidationOptions = {
   prevButton?: HTMLButtonElement | null;
 };
 
-export type ValidationResult = { ok: boolean; stars: number };
+export type ValidationResult = {
+  ok: boolean;
+  stars: number;
+  /** Необязательное пояснение, почему решение не принято (показывается вместо общего hint). */
+  message?: string;
+};
 
 export type TaskId =
   | "hello_world"

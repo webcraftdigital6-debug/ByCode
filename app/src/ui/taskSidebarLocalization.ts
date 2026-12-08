@@ -4,6 +4,34 @@
 // справочник тем (ui/glossary.ts), поэтому здесь их локализации больше нет.
 // Вынесено из index.ts.
 
+/**
+ * Извлекает критерий ★★★ из HTML-описания задачи, если он задан строкой
+ * «★★★ — …» в конце условия.
+ */
+export function extractTaskThreeStarCriteria(descriptionHtml: string): string | null {
+  const match = descriptionHtml.match(/★★★\s*[—–-]\s*([^<]+)/);
+  if (!match) return null;
+  const text = match[1].trim().replace(/\.$/, "");
+  return text.length > 0 ? text : null;
+}
+
+/**
+ * Обновляет строку критерия ★★★ в панели задач под текущую задачу:
+ * если в описании есть свой критерий, показывает его, иначе — общий.
+ */
+export function updateTaskStarsCriteria(descriptionHtml: string, lang: "ru" | "en") {
+  const optimalEl = document.getElementById("taskStarsCriteriaOptimal");
+  if (!optimalEl) return;
+  const t = (window as any)._currentLocalizedStrings;
+  const specific = extractTaskThreeStarCriteria(descriptionHtml);
+  const fallback =
+    t?.StarsOptimal ||
+    (lang === "ru"
+      ? "использована конструкция из условия без лишних блоков"
+      : "uses the required construct without extra blocks");
+  (optimalEl as HTMLElement).textContent = `★★★ — ${specific || fallback}`;
+}
+
 export function localizeTaskSidebarStaticUI(lang: "ru" | "en") {
   const t = (window as any)._currentLocalizedStrings;
 
@@ -56,14 +84,21 @@ export function localizeTaskSidebarStaticUI(lang: "ru" | "en") {
   const starsOptimal =
     t?.StarsOptimal ||
     (lang === "ru"
-      ? "оптимально (минимум блоков)"
-      : "optimal (minimum blocks)");
-  const starsGood = t?.StarsGood || (lang === "ru" ? "хорошо" : "good");
+      ? "использована конструкция из условия без лишних блоков"
+      : "uses the required construct without extra blocks");
+  const starsGood =
+    t?.StarsGood ||
+    (lang === "ru"
+      ? "верно, но есть лишние блоки или упущен приём из подсказки"
+      : "correct, with extra blocks or a missing step from the hint");
   const starsCorrect =
-    t?.StarsCorrect || (lang === "ru" ? "решение верное" : "solution correct");
+    t?.StarsCorrect ||
+    (lang === "ru" ? "вывод совпал с ожидаемым" : "output matches the expected result");
   const optimalEl = document.getElementById("taskStarsCriteriaOptimal");
+  const descEl = document.querySelector("#taskSidebar .task-desc") as HTMLElement | null;
+  const specificOptimal = descEl ? extractTaskThreeStarCriteria(descEl.innerHTML) : null;
   if (optimalEl)
-    (optimalEl as HTMLElement).textContent = `★★★ — ${starsOptimal}`;
+    (optimalEl as HTMLElement).textContent = `★★★ — ${specificOptimal || starsOptimal}`;
   const goodEl = document.getElementById("taskStarsCriteriaGood");
   if (goodEl) (goodEl as HTMLElement).textContent = `★★ — ${starsGood}`;
   const correctEl = document.getElementById("taskStarsCriteriaCorrect");

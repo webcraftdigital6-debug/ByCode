@@ -8,6 +8,10 @@ import { mountGlossaryForTask } from "../ui/glossary";
 import { highlightTermsIn } from "../ui/hintTerms";
 import { mountHintSteps } from "../ui/hintSteps";
 import { mountSolutionOffer } from "../ui/solutions";
+import {
+  extractTaskThreeStarCriteria,
+  updateTaskStarsCriteria,
+} from "../ui/taskSidebarLocalization";
 import { tasks } from "./registry";
 import {
   FREE_TASK_NAV,
@@ -27,7 +31,8 @@ function renderResult(
   starsEl: HTMLDivElement | null,
   ok: boolean,
   stars: number,
-  failureHint: string
+  failureHint: string,
+  threeStarCriteria?: string | null
 ) {
   if (starsEl) {
     starsEl.innerHTML = "";
@@ -44,12 +49,31 @@ function renderResult(
 
   if (feedbackEl) {
     const t = (window as any)._currentLocalizedStrings;
+    const lang = getAppLang();
     if (ok) {
       feedbackEl.style.color = "#2e7d32";
-      feedbackEl.textContent =
-        stars === 3
-          ? t?.TaskPerfect || "Отлично! Решение оптимально."
-          : t?.TaskPassed || "Решение верное.";
+      if (stars === 3) {
+        feedbackEl.textContent = t?.TaskPerfect || "Отлично! Решение оптимально.";
+      } else if (stars === 2) {
+        if (threeStarCriteria) {
+          feedbackEl.textContent =
+            lang === "ru"
+              ? `Решение верное (★★). Для ★★★: ${threeStarCriteria} — или сравните с эталоном ниже.`
+              : `Solution is correct (★★). For ★★★: ${threeStarCriteria} — or compare with the reference solution below.`;
+        } else {
+          feedbackEl.textContent =
+            t?.TaskGood ||
+            (lang === "ru"
+              ? "Решение верное (★★). Для ★★★ соберите блоки по подсказке без лишних шагов — или сравните с эталоном ниже."
+              : "Solution is correct (★★). For ★★★ follow the hint blocks without extra steps — or compare with the reference solution below.");
+        }
+      } else {
+        feedbackEl.textContent =
+          t?.TaskPassed ||
+          (lang === "ru"
+            ? "Решение верное (★). Для ★★★ соберите решение по шагам подсказки."
+            : "Solution is correct (★). For ★★★ build the solution following the hint steps.");
+      }
     } else {
       feedbackEl.style.color = "#c62828";
       feedbackEl.textContent = failureHint;
@@ -71,12 +95,14 @@ export function setActiveTask(taskId: TaskId) {
   const prevButton = document.getElementById("prevTaskBtn") as HTMLButtonElement | null;
 
   const tdef = tasks[getActiveTask()];
+  const descriptionHtml = tdef.description(lang);
   if (titleEl) titleEl.textContent = tdef.title(lang);
   if (descEl) {
-    descEl.innerHTML = tdef.description(lang);
+    descEl.innerHTML = descriptionHtml;
     // Названия блоков и разделов в условии красим в цвет категории, как в подсказках.
     highlightTermsIn(descEl);
   }
+  updateTaskStarsCriteria(descriptionHtml, lang);
   // Пошаговая подсказка: шаги открываются по одному (ui/hintSteps.ts)
   if (hintDetails) {
     hintDetails.open = false;
@@ -157,12 +183,12 @@ export function initTaskValidation(ws: Blockly.WorkspaceSvg, opts: InitTaskValid
       }
 
       const tdef = tasks[getActiveTask()];
-      const { ok, stars } = applyCodeModeStars(
-        await tdef.validate(ws, currentLines, getAppLang()),
-        ws
-      );
-      const hint = tdef.hint(getAppLang());
-      renderResult(feedbackEl, starsEl, ok, stars, hint);
+      const lang = getAppLang();
+      const result = await tdef.validate(ws, currentLines, lang);
+      const { ok, stars, message } = applyCodeModeStars(result, ws);
+      const hint = tdef.hint(lang);
+      const criteria = extractTaskThreeStarCriteria(tdef.description(lang));
+      renderResult(feedbackEl, starsEl, ok, stars, message || hint, criteria);
 
       if (ok) {
         markSolved(getActiveTask(), stars);

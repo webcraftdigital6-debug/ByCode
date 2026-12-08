@@ -78,7 +78,7 @@ describe("task first_function (Моя первая функция)", () => {
     expect(res.stars).toBe(0);
   });
 
-  it("три печати без функции: ok, но только 1 звезда", async () => {
+  it("три печати без функции не засчитываются (нужна функция и вызовы)", async () => {
     const ws = new Blockly.Workspace();
     for (let k = 0; k < 3; k++) {
       Blockly.serialization.blocks.append(
@@ -96,8 +96,8 @@ describe("task first_function (Моя первая функция)", () => {
       ["Hello, world!", "Hello, world!", "Hello, world!"],
       "ru",
     );
-    expect(res.ok).toBe(true);
-    expect(res.stars).toBe(1);
+    expect(res.ok).toBe(false);
+    expect(res.stars).toBe(0);
   });
 
   it("лишние блоки понижают звёзды до 2", async () => {

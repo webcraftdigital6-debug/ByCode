@@ -12,6 +12,7 @@ export type {
 } from "./types";
 export { tasks } from "./registry";
 export {
+  VISIBLE_TASK_DIFFICULTIES,
   getActiveDifficulty,
   getActiveTask,
   getEntryTask,
@@ -19,6 +20,8 @@ export {
   getNextTaskId,
   getPrevTaskId,
   getTaskOrder,
+  hasDifficultyChoice,
+  isDifficultyVisible,
   isSolved,
   setActiveDifficulty,
 } from "./state";

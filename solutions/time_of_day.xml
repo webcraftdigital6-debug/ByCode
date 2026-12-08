@@ -12,48 +12,44 @@
       </shadow>
     </value>
     <next>
-      <block type="controls_if" x="40" y="150">
-        <mutation elseif="4" else="1"></mutation>
+      <block type="controls_if">
+        <mutation elseif="2" else="1"></mutation>
         <value name="IF0">
-          <block type="logic_compare">
-            <field name="OP">LT</field>
+          <block type="logic_operation">
+            <field name="OP">AND</field>
             <value name="A">
-              <block type="variables_get">
-                <field name="VAR" id="var_hour">hour</field>
+              <block type="logic_compare">
+                <field name="OP">GTE</field>
+                <value name="A">
+                  <block type="variables_get">
+                    <field name="VAR" id="var_hour">hour</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <shadow type="math_number">
+                    <field name="NUM">6</field>
+                  </shadow>
+                </value>
               </block>
             </value>
             <value name="B">
-              <shadow type="math_number">
-                <field name="NUM">6</field>
-              </shadow>
+              <block type="logic_compare">
+                <field name="OP">LTE</field>
+                <value name="A">
+                  <block type="variables_get">
+                    <field name="VAR" id="var_hour">hour</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <shadow type="math_number">
+                    <field name="NUM">11</field>
+                  </shadow>
+                </value>
+              </block>
             </value>
           </block>
         </value>
         <statement name="DO0">
-          <block type="add_text">
-            <value name="TEXT">
-              <shadow type="text">
-                <field name="TEXT">Good night!</field>
-              </shadow>
-            </value>
-          </block>
-        </statement>
-        <value name="IF1">
-          <block type="logic_compare">
-            <field name="OP">LT</field>
-            <value name="A">
-              <block type="variables_get">
-                <field name="VAR" id="var_hour">hour</field>
-              </block>
-            </value>
-            <value name="B">
-              <shadow type="math_number">
-                <field name="NUM">12</field>
-              </shadow>
-            </value>
-          </block>
-        </value>
-        <statement name="DO1">
           <block type="add_text">
             <value name="TEXT">
               <shadow type="text">
@@ -62,22 +58,42 @@
             </value>
           </block>
         </statement>
-        <value name="IF2">
-          <block type="logic_compare">
-            <field name="OP">LT</field>
+        <value name="IF1">
+          <block type="logic_operation">
+            <field name="OP">AND</field>
             <value name="A">
-              <block type="variables_get">
-                <field name="VAR" id="var_hour">hour</field>
+              <block type="logic_compare">
+                <field name="OP">GTE</field>
+                <value name="A">
+                  <block type="variables_get">
+                    <field name="VAR" id="var_hour">hour</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <shadow type="math_number">
+                    <field name="NUM">12</field>
+                  </shadow>
+                </value>
               </block>
             </value>
             <value name="B">
-              <shadow type="math_number">
-                <field name="NUM">18</field>
-              </shadow>
+              <block type="logic_compare">
+                <field name="OP">LTE</field>
+                <value name="A">
+                  <block type="variables_get">
+                    <field name="VAR" id="var_hour">hour</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <shadow type="math_number">
+                    <field name="NUM">17</field>
+                  </shadow>
+                </value>
+              </block>
             </value>
           </block>
         </value>
-        <statement name="DO2">
+        <statement name="DO1">
           <block type="add_text">
             <value name="TEXT">
               <shadow type="text">
@@ -86,22 +102,42 @@
             </value>
           </block>
         </statement>
-        <value name="IF3">
-          <block type="logic_compare">
-            <field name="OP">LTE</field>
+        <value name="IF2">
+          <block type="logic_operation">
+            <field name="OP">AND</field>
             <value name="A">
-              <block type="variables_get">
-                <field name="VAR" id="var_hour">hour</field>
+              <block type="logic_compare">
+                <field name="OP">GTE</field>
+                <value name="A">
+                  <block type="variables_get">
+                    <field name="VAR" id="var_hour">hour</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <shadow type="math_number">
+                    <field name="NUM">18</field>
+                  </shadow>
+                </value>
               </block>
             </value>
             <value name="B">
-              <shadow type="math_number">
-                <field name="NUM">22</field>
-              </shadow>
+              <block type="logic_compare">
+                <field name="OP">LTE</field>
+                <value name="A">
+                  <block type="variables_get">
+                    <field name="VAR" id="var_hour">hour</field>
+                  </block>
+                </value>
+                <value name="B">
+                  <shadow type="math_number">
+                    <field name="NUM">22</field>
+                  </shadow>
+                </value>
+              </block>
             </value>
           </block>
         </value>
-        <statement name="DO3">
+        <statement name="DO2">
           <block type="add_text">
             <value name="TEXT">
               <shadow type="text">

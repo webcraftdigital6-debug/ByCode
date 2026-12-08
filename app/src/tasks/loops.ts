@@ -86,15 +86,17 @@ async function validateFirstLoop(
   }
 
   const count = countNonShadowBlocks(ws);
+  const codeMode = typedCodeMode(ws);
+  const structureOk = usedFor && forFromOk && forToOk && forByOk && hasPrint;
+  const accepted = ok && (codeMode || structureOk);
   let stars = 0;
-  if (ok) {
-    const usedCore = usedFor && hasPrint && forFromOk && forToOk && forByOk;
-    if (usedCore && count <= 8) stars = 3;
+  if (accepted) {
+    if (structureOk && count <= 8) stars = 3;
     else if (usedFor && hasPrint && count <= 12) stars = 2;
     else stars = 1;
   }
 
-  return { ok, stars };
+  return { ok: accepted, stars };
 }
 
 async function validateSum1ToN(ws: Blockly.WorkspaceSvg): Promise<{ ok: boolean; stars: number }> {
@@ -109,6 +111,8 @@ async function validateSum1ToN(ws: Blockly.WorkspaceSvg): Promise<{ ok: boolean;
     return n;
   };
 
+  // Границу цикла задаёт переменная n, а не «последнее присвоенное число»:
+  // в решении ниже sum = 0 идёт первым, и раньше валидатор принимал 0 за n.
   let n: number | null = null;
   let hasSetN = false;
   let hasGetN = false;
@@ -120,18 +124,38 @@ async function validateSum1ToN(ws: Blockly.WorkspaceSvg): Promise<{ ok: boolean;
   const blocks = getNonShadowBlocks(ws);
   for (const b of blocks) {
     const t = (b as any).type;
-    if (t === "variables_set") {
+    if (t === "variables_set" && getVarFieldText(b) === "n") {
       hasSetN = true;
       const assigned = tryGetAssignedInt(b);
       if (assigned !== null) n = assigned;
     }
-    if (t === "variables_get") hasGetN = true;
+    if (t === "variables_get" && getVarFieldText(b) === "n") hasGetN = true;
     if (t === "text_print" || t === "add_text") hasPrint = true;
 
-    if (t === "controls_for") usedFor = true;
+    if (t === "controls_for") {
+      usedFor = true;
+      // Верхняя граница цикла — именно n: от 1 до n.
+      try {
+        const to =
+          typeof (b as any).getInputTargetBlock === "function"
+            ? (b as any).getInputTargetBlock("TO")
+            : null;
+        if (
+          to &&
+          (to as any).type === "variables_get" &&
+          getVarFieldText(to) === "n"
+        ) {
+          hasGetN = true;
+        }
+      } catch {}
+    }
 
-    if (t === "variables_set" && getVarFieldText(b) === "sum") usedAccumulator = true;
-    if (t === "variables_set" && getVarFieldText(b) === "total") usedAccumulator = true;
+    if (
+      (t === "variables_set" || t === "math_change") &&
+      (getVarFieldText(b) === "sum" || getVarFieldText(b) === "total")
+    ) {
+      usedAccumulator = true;
+    }
   }
 
   const expected = (() => {
@@ -154,7 +178,7 @@ async function validateSum1ToN(ws: Blockly.WorkspaceSvg): Promise<{ ok: boolean;
   const outputOk = codeMode
     ? lines.some(triangularLine)
     : valueRe !== null && lines.some((l) => valueRe.test(l));
-  const structureOk = hasSetN && hasGetN && hasPrint;
+  const structureOk = hasSetN && hasGetN && hasPrint && usedFor && usedAccumulator;
 
   const ok = outputOk && (codeMode || structureOk);
 
@@ -163,8 +187,7 @@ async function validateSum1ToN(ws: Blockly.WorkspaceSvg): Promise<{ ok: boolean;
   if (ok) {
     const usedCore = usedFor && usedAccumulator;
     if (usedCore && count <= 14) stars = 3;
-    else if (count <= 20) stars = 2;
-    else stars = 1;
+    else stars = 2;
   }
   return { ok, stars };
 }
@@ -190,9 +213,9 @@ async function validateGuessGame(
   let hasSetGuess = false;
   let hasGetGuess = false;
   let usedInputNumber = false;
+  let inputInsideLoop = false;
   let usedWhile = false;
   let usedIf = false;
-  let usedElseIf = false;
   let usedElse = false;
   let usedCompare = false;
   let hasEq = false;
@@ -203,27 +226,20 @@ async function validateGuessGame(
 
   for (const b of blocks) {
     const t = (b as any).type;
-    if (t === "variables_set") {
-      hasSetSecret = true;
-      hasSetGuess = true;
-    }
-    if (t === "variables_get") {
-      hasGetSecret = true;
-      hasGetGuess = true;
-    }
+    if (t === "variables_set" && getVarFieldText(b) === "secret") hasSetSecret = true;
+    if (t === "variables_get" && getVarFieldText(b) === "secret") hasGetSecret = true;
+    if (t === "variables_set" && getVarFieldText(b) === "guess") hasSetGuess = true;
+    if (t === "variables_get" && getVarFieldText(b) === "guess") hasGetGuess = true;
 
-    if (t === "py_input_number") usedInputNumber = true;
+    if (t === "py_input_number" || t === "py_input") {
+      usedInputNumber = true;
+      if (hasAncestorOfType(b, "controls_whileUntil")) inputInsideLoop = true;
+    }
     if (t === "controls_whileUntil") usedWhile = true;
     if (t === "controls_if") {
       usedIf = true;
       try {
         if (typeof (b as any).getInput === "function") {
-          let elseIfCount = 0;
-          for (let i = 1; i < 10; i++) {
-            if ((b as any).getInput(`IF${i}`)) elseIfCount += 1;
-            else break;
-          }
-          if (elseIfCount >= 1) usedElseIf = true;
           if ((b as any).getInput("ELSE")) usedElse = true;
         }
       } catch {}
@@ -253,23 +269,40 @@ async function validateGuessGame(
   const saidCongrats = normalized.some(
     (l) => l.includes("поздравляем") || l.includes("congrat")
   );
-  const hasFeedbackText = saidHigher || saidLower || saidCongrats;
 
-  // В режиме кода блоки недоступны, поэтому требуем полный игровой цикл:
-  // подсказку «больше/меньше» и приветствие победителя.
+  // В режиме кода блоки недоступны, поэтому проверяем только вывод.
   const codeMode = typedCodeMode(ws);
   const outputOk = codeMode
-    ? (saidHigher || saidLower) && saidCongrats
-    : hasFeedbackText || (hasGetSecret && hasGetGuess);
-  const structureOk = hasPrint && usedIf && usedCompare;
+    ? saidCongrats
+    : saidCongrats && (saidHigher || saidLower);
+  const structureOk =
+    hasSetSecret &&
+    hasGetSecret &&
+    hasSetGuess &&
+    hasGetGuess &&
+    usedInputNumber &&
+    usedWhile &&
+    usedIf &&
+    usedCompare &&
+    hasPrint;
 
   const ok = outputOk && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
+    // Полный игровой цикл: вопрос до цикла, сравнение с секретом, подсказка
+    // в ветке «если/иначе» и повторный ввод внутри цикла. Подсказку можно
+    // построить двумя сравнениями (LT + GT) или одним LT/GT и веткой «иначе».
+    const comparesBothWays = (hasLt && hasGt) || ((hasLt || hasGt) && usedElse);
     const usedCore =
-      usedWhile && usedIf && usedElseIf && usedElse && usedInputNumber && hasEq && hasLt && hasGt;
+      usedWhile &&
+      usedIf &&
+      usedElse &&
+      inputInsideLoop &&
+      comparesBothWays &&
+      (hasEq || hasNeq) &&
+      hasPrint;
     if (usedCore && count <= 26) stars = 3;
     else if (usedWhile && usedIf && usedCompare && count <= 34) stars = 2;
     else stars = 1;
@@ -368,16 +401,18 @@ async function validateMultTable(
   }
 
   const count = countNonShadowBlocks(ws);
+  const codeMode = typedCodeMode(ws);
+  const structureOk = nestedFor && usedMultiply && usedJoin && usedPrint;
+  const accepted = ok && (codeMode || structureOk);
   let stars = 0;
-  if (ok) {
-    const usedCore =
-      nestedFor && usedMultiply && usedJoin && usedPrint && forFromOk && forToOk && forByOk;
+  if (accepted) {
+    const usedCore = structureOk && forFromOk && forToOk && forByOk;
     if (usedCore && count <= 20) stars = 3;
-    else if (nestedFor && usedMultiply && usedJoin && usedPrint && count <= 28) stars = 2;
+    else if (structureOk && count <= 28) stars = 2;
     else stars = 1;
   }
 
-  return { ok, stars };
+  return { ok: accepted, stars };
 }
 
 async function validateFirstEvenBreak(
@@ -434,15 +469,18 @@ async function validateFirstEvenBreak(
   const usedCore = usedLoop && usedIf && evenCheck && hasPrint;
 
   const count = countNonShadowBlocks(ws);
+  const codeMode = typedCodeMode(ws);
+  const structureOk = usedCore && usedBreak;
+  const accepted = ok && (codeMode || structureOk);
   let stars = 0;
-  if (ok) {
+  if (accepted) {
     // Минимальное решение ~16 блоков (6 чисел списка тоже считаются)
-    if (usedCore && usedBreak && count <= 17) stars = 3;
+    if (structureOk && count <= 17) stars = 3;
     else if (usedCore && count <= 24) stars = 2;
     else stars = 1;
   }
 
-  return { ok, stars };
+  return { ok: accepted, stars };
 }
 
 async function validateDiceRolls(
@@ -676,12 +714,12 @@ export const loopsTasks: Pick<
       lang === "ru" ? "Задача 58: Игра «Угадай число»" : "Task 58: Number Guessing Game",
     description: (lang) =>
       lang === "ru"
-        ? 'Создайте программу, в которой компьютер <strong>загадывает</strong> число от <strong>1</strong> до <strong>10</strong> (сохраните его в переменной <strong>secret</strong>), а пользователь пытается его угадать.<br><br>Используйте переменную <strong>guess</strong> для догадки. В цикле спрашивайте число у пользователя и сообщайте:<br>— если догадка меньше секрета: <strong>"Загаданное число больше!"</strong><br>— если догадка больше секрета: <strong>"Загаданное число меньше!"</strong><br>— если равно: <strong>"Поздравляем! Вы угадали число!"</strong>.<br><br><strong>Что делает блок ввода:</strong> блок <strong>«Ввод числа»</strong> (раздел «Текст») останавливает программу и ждёт, пока ученик наберёт ответ и нажмёт «OK», а ответ превращает сразу в число — поэтому в цикле он задаёт вопрос заново на каждом проходе.<br><br><strong>Как запустить:</strong> нажмите «▶» — в окне вывода появится поле ввода. Напишите число и подтвердите: программа сравнит его с загаданным и, если не угадали, спросит снова.'
-        : 'Create a program where the computer chooses a number from <strong>1</strong> to <strong>10</strong> (store it in <strong>secret</strong>), and the user tries to guess it.<br><br>Use <strong>guess</strong> for the user\'s guess. In a loop, ask for a number and print:<br>— if guess is lower: <strong>"The secret number is higher!"</strong><br>— if guess is higher: <strong>"The secret number is lower!"</strong><br>— if equal: <strong>"Congratulations! You guessed the number!"</strong><br><br><strong>What the input block does:</strong> the <strong>“number input”</strong> block (Text category) pauses the program and waits until the student types an answer and presses “OK”, then turns that answer into a number straight away — so inside a loop it asks the question again on every pass.<br><br><strong>How to run:</strong> press “▶” — an input box appears in the output. Type a number and confirm: the program compares it with the secret and, if the guess is wrong, asks again.',
+        ? 'Создайте программу, в которой компьютер <strong>загадывает</strong> число от <strong>1</strong> до <strong>10</strong> (сохраните его в переменной <strong>secret</strong>), а пользователь пытается его угадать.<br><br>Используйте переменную <strong>guess</strong>: сначала спросите первое число блоком <strong>«Ввод числа»</strong>, затем в цикле <strong>«повторять, пока guess ≠ secret»</strong> выводите подсказку — если догадка меньше секрета: <strong>"Загаданное число больше!"</strong>, иначе: <strong>"Загаданное число меньше!"</strong> — и спрашивайте новое число тем же блоком ввода. Когда цикл закончится (догадка совпала с секретом), выведите <strong>после цикла</strong>: <strong>"Поздравляем! Вы угадали число!"</strong>.<br><br><strong>Что делает блок ввода:</strong> блок <strong>«Ввод числа»</strong> (раздел «Текст») останавливает программу и ждёт, пока ученик наберёт ответ и нажмёт «OK», а ответ превращает сразу в число — поэтому в цикле он задаёт вопрос заново на каждом проходе.<br><br><strong>Как запустить:</strong> нажмите «▶» — в окне вывода появится поле ввода. Напишите число и подтвердите: программа сравнит его с загаданным и, если не угадали, спросит снова.'
+        : 'Create a program where the computer chooses a number from <strong>1</strong> to <strong>10</strong> (store it in <strong>secret</strong>), and the user tries to guess it.<br><br>Use <strong>guess</strong>: first ask for a number with the <strong>“number input”</strong> block, then in a <strong>“repeat while guess ≠ secret”</strong> loop print a hint — if the guess is lower: <strong>"The secret number is higher!"</strong>, otherwise: <strong>"The secret number is lower!"</strong> — and ask for a new number with the same input block. When the loop ends (the guess matches the secret), print <strong>after the loop</strong>: <strong>"Congratulations! You guessed the number!"</strong>.<br><br><strong>What the input block does:</strong> the <strong>“number input”</strong> block (Text category) pauses the program and waits until the student types an answer and presses “OK”, then turns that answer into a number straight away — so inside a loop it asks the question again on every pass.<br><br><strong>How to run:</strong> press “▶” — an input box appears in the output. Type a number and confirm: the program compares it with the secret and, if the guess is wrong, asks again.',
     hint: (lang) =>
       lang === "ru"
-        ? "Пошаговое решение:\n1. Создайте переменную secret и присвойте ей число от 1 до 10.\n2. Создайте переменную guess. Используйте блок «Ввод числа» из «Текст», чтобы спросить число у пользователя, и присвойте результат guess.\n3. Возьмите блок «повторять, пока …» из «Циклы» с условием «guess ≠ secret».\n4. Внутри цикла: блок «если / иначе если / иначе» из «Логика» (шестерёнка → добавить секции) — если guess < secret вывести «Загаданное число больше!», если guess > secret — «Загаданное число меньше!», иначе — «Поздравляем! Вы угадали число!».\n5. В ветках «меньше/больше» запрашивайте новую догадку через «Ввод числа»."
-        : "Step by step:\n1. Create variable secret and set it to a number from 1 to 10.\n2. Create variable guess. Use the “number input” block from Text to ask the user for a number and assign it to guess.\n3. Take the “repeat while …” block from Loops with condition “guess ≠ secret”.\n4. Inside the loop: an “if / else if / else” block from Logic (gear → add sections) — if guess < secret print “The secret number is higher!”, if guess > secret print “The secret number is lower!”, else print “Congratulations! You guessed the number!”.\n5. In the lower/higher branches ask for a new guess via “number input”.",
+        ? "Пошаговое решение:\n1. Создайте переменную secret и присвойте ей число от 1 до 10.\n2. Создайте переменную guess и присвойте ей результат блока «Ввод числа» из «Текст» — это первый вопрос.\n3. Возьмите блок «повторять, пока …» из «Циклы» с условием «guess ≠ secret».\n4. Внутри цикла: блок «если / иначе» из «Логика» — если guess < secret вывести «Загаданное число больше!», иначе (guess > secret) — «Загаданное число меньше!».\n5. В конце каждой ветки снова запрашивайте число через «Ввод числа» и присваивайте его guess — иначе цикл не закончится.\n6. После цикла (когда guess = secret) выведите «Поздравляем! Вы угадали число!»."
+        : "Step by step:\n1. Create variable secret and set it to a number from 1 to 10.\n2. Create variable guess and set it to the result of the “number input” block from Text — that is the first question.\n3. Take the “repeat while …” block from Loops with condition “guess ≠ secret”.\n4. Inside the loop: an “if / else” block from Logic — if guess < secret print “The secret number is higher!”, otherwise (guess > secret) print “The secret number is lower!”.\n5. At the end of each branch ask for a new number with “number input” and assign it to guess — otherwise the loop never ends.\n6. After the loop (when guess = secret) print “Congratulations! You guessed the number!”.",
     infoTopics: ["while_until", "user_input"],
     validate: validateGuessGame,
   },

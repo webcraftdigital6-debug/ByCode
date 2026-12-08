@@ -212,16 +212,18 @@ export function localizeImportUI(lang: AppLang): void {
     lang === "ru"
       ? {
           TaskPerfect: "Отлично! Решение оптимально.",
-          TaskPassed: "Решение верное.",
+          TaskGood:
+            "Решение верное (★★). Для ★★★ соберите блоки по подсказке без лишних шагов — или сравните с эталоном ниже.",
+          TaskPassed: "Решение верное (★). Для ★★★ соберите решение по шагам подсказки.",
           NextTask: "Следующая задача",
           PrevTask: "Предыдущая задача",
           TaskSolutions: "Решение задач",
           CheckSolution: "Проверить решение",
           TaskHintLabel: "Подсказка",
           StarsCriteria: "Критерии звёзд:",
-          StarsOptimal: "оптимально (минимум блоков)",
-          StarsGood: "хорошо",
-          StarsCorrect: "решение верное",
+          StarsOptimal: "использована конструкция из условия без лишних блоков",
+          StarsGood: "верно, но есть лишние блоки или упущен приём из подсказки",
+          StarsCorrect: "вывод совпал с ожидаемым",
           ConsoleOutputHeader: "Вывод в консоль:",
           ConsoleOutputDescription:
             "Для вывода информации в консоль используйте следующие функции в зависимости от выбранного языка:",
@@ -545,16 +547,18 @@ export function localizeImportUI(lang: AppLang): void {
         }
       : {
           TaskPerfect: "Great! Optimal solution.",
-          TaskPassed: "Solution is correct.",
+          TaskGood:
+            "Solution is correct (★★). For ★★★ follow the hint blocks without extra steps — or compare with the reference solution below.",
+          TaskPassed: "Solution is correct (★). For ★★★ build the solution following the hint steps.",
           NextTask: "Next task",
           PrevTask: "Previous task",
           TaskSolutions: "Task Solutions",
           CheckSolution: "Check solution",
           TaskHintLabel: "Hint",
           StarsCriteria: "Stars criteria:",
-          StarsOptimal: "optimal (minimum blocks)",
-          StarsGood: "good",
-          StarsCorrect: "solution correct",
+          StarsOptimal: "uses the required construct without extra blocks",
+          StarsGood: "correct, with extra blocks or a missing step from the hint",
+          StarsCorrect: "output matches the expected result",
           ConsoleOutputHeader: "Console output:",
           ConsoleOutputDescription:
             "Use the following functions to print to the console depending on the selected language:",

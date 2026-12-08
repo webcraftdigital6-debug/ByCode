@@ -1,6 +1,7 @@
 // Задачи группы «output»: тексты заданий и валидаторы.
 import * as Blockly from "blockly";
 import { countNonShadowBlocks, getNonShadowBlocks } from "../workspaceUtils";
+import { getFieldText, getInputNumber, getVarFieldText, typedCodeMode } from "./utils";
 import type { TaskRegistry, ValidationResult } from "./types";
 
 async function validateHelloWorld(
@@ -30,44 +31,35 @@ async function validateAdd2Plus7(
 ): Promise<ValidationResult> {
   const lines = outputLines;
   const expected = "9"; // должно вывести 9
-  const ok = lines.includes(expected);
+  const outputOk = lines.includes(expected);
 
-  // Эвристика по звёздам: желательно использовать math_arithmetic с ADD и числами 2 и 7
-  let hasAddition = false;
-  let has2 = false;
-  let has7 = false;
+  // Считаем сложение 2 + 7 по входам блока, а не по отдельным блокам чисел:
+  // числа в полях «+ − × ÷» — это shadow-блоки, их не видно в getAllBlocks().
+  let hasAdd2And7 = false;
   try {
-    const blocks = getNonShadowBlocks(ws);
-    for (const b of blocks) {
-      if ((b as any).type === "math_arithmetic") {
-        const op =
-          typeof (b as any).getFieldValue === "function"
-            ? (b as any).getFieldValue("OP")
-            : undefined;
-        if (op === "ADD") hasAddition = true;
-      }
-      if ((b as any).type === "math_number") {
-        const num =
-          typeof (b as any).getFieldValue === "function"
-            ? (b as any).getFieldValue("NUM")
-            : undefined;
-        if (String(num) === "2") has2 = true;
-        if (String(num) === "7") has7 = true;
+    for (const b of getNonShadowBlocks(ws)) {
+      if ((b as any).type !== "math_arithmetic") continue;
+      if (getFieldText(b, "OP") !== "ADD") continue;
+      const a = getInputNumber(b, "A");
+      const bValue = getInputNumber(b, "B");
+      if ((a === 2 && bValue === 7) || (a === 7 && bValue === 2)) {
+        hasAdd2And7 = true;
       }
     }
   } catch {
     // игнорируем
   }
 
+  const codeMode = typedCodeMode(ws);
+  const ok = outputOk && (codeMode || hasAdd2And7);
+
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    if (hasAddition && has2 && has7 && count <= 4)
-      stars = 3; // печать + math_arithmetic + 2 числа
-    else if (count <= 6) stars = 2;
+    if (hasAdd2And7 && count <= 4)
+      stars = 3; // печать + math_arithmetic (числа могут быть shadow)
+    else if (hasAdd2And7) stars = 2;
     else stars = 1;
-  } else {
-    stars = 0;
   }
   return { ok, stars };
 }
@@ -88,8 +80,8 @@ async function validateGreetConcat(
 
   for (const b of nonShadowBlocks) {
     const t = (b as any).type;
-    if (t === "variables_set") hasSetName = true;
-    if (t === "variables_get") hasGetName = true;
+    if (t === "variables_set" && getVarFieldText(b) === "name") hasSetName = true;
+    if (t === "variables_get" && getVarFieldText(b) === "name") hasGetName = true;
     if (t === "text_join") usedTextJoin = true;
     if (t === "text_append") usedTextAppend = true;
     if (t === "text_print" || t === "add_text") hasPrint = true;

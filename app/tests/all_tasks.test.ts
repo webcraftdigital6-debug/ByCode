@@ -41,9 +41,24 @@ const addB = (a: unknown, b: unknown) => ({
     inputs: { A: a, B: b },
   },
 });
+/** Арифметика верхнего уровня (без обёртки `block`). */
+const mathTop = (op: string, a: unknown, b: unknown) => ({
+  type: "math_arithmetic",
+  fields: { OP: op },
+  inputs: { A: a, B: b },
+});
+/** Арифметика как значение входа: обёрнута в `block`. */
+const mathB = (op: string, a: unknown, b: unknown) => ({
+  block: mathTop(op, a, b),
+});
 const compareGT = (left: unknown, right: unknown) => ({
   type: "logic_compare",
   fields: { OP: "GT" },
+  inputs: { A: left, B: right },
+});
+const compareLT = (left: unknown, right: unknown) => ({
+  type: "logic_compare",
+  fields: { OP: "LT" },
   inputs: { A: left, B: right },
 });
 const getTop = (name: string) => ({
@@ -83,7 +98,12 @@ const rows: Row[] = [
   {
     id: "add_2_7",
     output: ["9"],
-    blocks: [printB()],
+    blocks: [
+      {
+        type: "add_text",
+        inputs: { TEXT: addB(num(2), num(7)) },
+      },
+    ],
   },
   {
     id: "var_my_age",
@@ -114,7 +134,20 @@ const rows: Row[] = [
   {
     id: "discount_calc",
     output: ["80"],
-    blocks: [setNum("price", 100), setNum("discount", 20), getTop("price"), printB()],
+    blocks: [
+      setNum("price", 100),
+      setNum("discount", 20),
+      setV(
+        "final",
+        mathB(
+          "MINUS",
+          getV("price"),
+          mathB("DIVIDE", mathB("MULTIPLY", getV("price"), getV("discount")), num(100)),
+        ),
+      ),
+      getTop("final"),
+      printB(),
+    ],
   },
   {
     id: "first_condition",
@@ -122,15 +155,35 @@ const rows: Row[] = [
     blocks: [
       setNum("temperature", 25),
       getTop("temperature"),
-      ifB(),
-      compareGT(getV("temperature"), num(0)),
-      printB(),
+      {
+        type: "controls_if",
+        inputs: {
+          IF0: { block: compareGT(getV("temperature"), num(0)) },
+          DO0: { block: printB() },
+        },
+      },
     ],
   },
   {
     id: "even_or_odd",
     output: ["The number is even"],
-    blocks: [setNum("n", 10), getTop("n"), printB()],
+    blocks: [
+      setNum("number", 10),
+      getTop("number"),
+      {
+        type: "controls_if",
+        inputs: {
+          IF0: {
+            block: {
+              type: "math_number_property",
+              fields: { PROPERTY: "EVEN" },
+              inputs: { NUMBER_TO_CHECK: getV("number") },
+            },
+          },
+          DO0: { block: printB() },
+        },
+      },
+    ],
   },
   {
     id: "time_of_day",
@@ -151,53 +204,160 @@ const rows: Row[] = [
   },
   {
     id: "sum_1_to_n",
-    output: ["55"],
-    blocks: [setNum("n", 10), getTop("n"), printB()],
+    output: ["15"],
+    blocks: [
+      setNum("n", 5),
+      setNum("sum", 0),
+      {
+        type: "controls_for",
+        fields: { VAR: { name: "i" } },
+        inputs: {
+          FROM: num(1),
+          TO: getV("n"),
+          BY: num(1),
+          DO: { block: changeB("sum", 1) },
+        },
+      },
+      getTop("sum"),
+      printB(),
+    ],
   },
   {
     id: "guess_game",
-    output: ["Congratulations! You guessed the number!"],
-    blocks: [ifB(), compareGT(getV("guess"), num(3)), printB()],
+    output: ["Загаданное число больше!", "Поздравляем! Вы угадали число!"],
+    blocks: [
+      setNum("secret", 6),
+      setV("guess", { block: { type: "py_input_number" } }),
+      {
+        type: "controls_whileUntil",
+        fields: { MODE: "WHILE" },
+        inputs: {
+          BOOL: {
+            block: {
+              type: "logic_compare",
+              fields: { OP: "NEQ" },
+              inputs: { A: getV("guess"), B: getV("secret") },
+            },
+          },
+          DO: {
+            block: {
+              type: "controls_if",
+              inputs: {
+                IF0: { block: compareLT(getV("guess"), getV("secret")) },
+                DO0: { block: printB() },
+              },
+            },
+          },
+        },
+      },
+      printB(),
+    ],
   },
   {
     id: "list_foreach",
     output: ["1", "2", "3", "4", "5", "Сумма: 15"],
-    blocks: [printB()],
+    blocks: [
+      { type: "lists_create_with", extraState: { itemCount: 0 } },
+      setNum("sum", 0),
+      getTop("sum"),
+      { type: "controls_forEach" },
+      printB(),
+    ],
   },
   {
     id: "sublist_foreach",
     output: ["3", "4", "5", "6", "7"],
-    blocks: [printB()],
+    blocks: [
+      { type: "lists_create_with", extraState: { itemCount: 0 } },
+      { type: "lists_getSublist" },
+      { type: "controls_forEach" },
+      printB(),
+    ],
   },
   {
     id: "list_filter_even",
     output: ["2", "4", "6", "8", "10", "30"],
-    blocks: [printB()],
+    blocks: [
+      { type: "lists_create_with", extraState: { itemCount: 0 } },
+      { type: "controls_forEach" },
+      { type: "controls_if" },
+      { type: "math_number_property", fields: { PROPERTY: "EVEN" } },
+      setNum("sum", 0),
+      getTop("sum"),
+      printB(),
+    ],
   },
   {
     id: "list_filter_even_min_max",
     output: ["2", "4", "6", "8", "10", "min=2", "max=10"],
-    blocks: [printB()],
+    blocks: [
+      { type: "lists_create_with", extraState: { itemCount: 0 } },
+      { type: "controls_forEach" },
+      { type: "controls_if" },
+      { type: "math_number_property", fields: { PROPERTY: "EVEN" } },
+      { type: "math_on_list", fields: { OP: "MIN" } },
+      { type: "math_on_list", fields: { OP: "MAX" } },
+      printB(),
+    ],
   },
   {
     id: "list_filter_even_avg",
     output: ["2", "4", "6", "8", "10", "count=5", "sum=30", "avg=6"],
-    blocks: [printB()],
+    blocks: [
+      { type: "lists_create_with", extraState: { itemCount: 0 } },
+      { type: "controls_forEach" },
+      { type: "controls_if" },
+      { type: "math_number_property", fields: { PROPERTY: "EVEN" } },
+      mathTop("DIVIDE", getV("sum"), getV("count")),
+      setNum("sum", 0),
+      getTop("sum"),
+      setNum("count", 0),
+      getTop("count"),
+      setNum("avg", 0),
+      getTop("avg"),
+      printB(),
+    ],
   },
   {
     id: "list_filter_even_median",
     output: ["2", "4", "6", "8", "10", "count=5", "median=6"],
-    blocks: [printB()],
+    blocks: [
+      { type: "lists_create_with", extraState: { itemCount: 0 } },
+      { type: "controls_forEach" },
+      { type: "controls_if" },
+      { type: "math_number_property", fields: { PROPERTY: "EVEN" } },
+      { type: "lists_length" },
+      { type: "lists_getIndex" },
+      printB(),
+    ],
   },
   {
     id: "list_sum_even_positions",
     output: ["sum=19"],
-    blocks: [printB()],
+    blocks: [
+      { type: "controls_for" },
+      { type: "controls_if" },
+      { type: "math_number_property", fields: { PROPERTY: "EVEN" } },
+      { type: "lists_getIndex" },
+      changeB("sum", 1),
+      setNum("list", 1),
+      getTop("list"),
+      setNum("sum", 0),
+      getTop("sum"),
+      printB(),
+    ],
   },
   {
     id: "list_sort_min_max",
     output: ["min=1", "max=9"],
-    blocks: [printB()],
+    blocks: [
+      setNum("numbers", 9),
+      getTop("numbers"),
+      { type: "lists_create_with", extraState: { itemCount: 0 } },
+      { type: "lists_sort" },
+      { type: "lists_getIndex" },
+      printB(),
+    ],
   },
   {
     id: "mult_table",
@@ -207,7 +367,32 @@ const rows: Row[] = [
         for (let j = 1; j <= 5; j++) lines.push(`${i} × ${j} = ${i * j}`);
       return lines;
     })(),
-    blocks: [printB()],
+    blocks: [
+      {
+        type: "controls_for",
+        fields: { VAR: { name: "i" } },
+        inputs: {
+          FROM: num(1),
+          TO: num(5),
+          BY: num(1),
+          DO: {
+            block: {
+              type: "controls_for",
+              fields: { VAR: { name: "j" } },
+              inputs: {
+                FROM: num(1),
+                TO: num(5),
+                BY: num(1),
+                DO: { block: printB() },
+              },
+            },
+          },
+        },
+      },
+      mathTop("MULTIPLY", getV("i"), getV("j")),
+      { type: "text_join" },
+      printB(),
+    ],
   },
   {
     id: "first_even_break",
@@ -574,7 +759,12 @@ const rows: Row[] = [
   {
     id: "min_max",
     output: ["min=1", "max=9"],
-    blocks: [printB()],
+    blocks: [
+      { type: "lists_create_with", extraState: { itemCount: 0 } },
+      { type: "math_on_list", fields: { OP: "MIN" } },
+      { type: "math_on_list", fields: { OP: "MAX" } },
+      printB(),
+    ],
   },
   {
     id: "char_freq",

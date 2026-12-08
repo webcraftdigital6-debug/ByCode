@@ -6,6 +6,7 @@ import {
   getVisibleOutputLines,
   getVarFieldText,
   tryGetAssignedNumber,
+  hasAncestorOfType,
   typedCodeMode,
 } from "./utils";
 import type { TaskRegistry, ValidationResult } from "./types";
@@ -23,18 +24,18 @@ async function validateFirstCondition(
   let hasCompare = false;
   let hasGreaterThanZero = false;
   let hasPrint = false;
-  let tempValue: number | null = null;
+  let printInsideIf = false;
 
   for (const b of nonShadowBlocks) {
     const t = (b as any).type;
 
-    if (t === "variables_set") {
+    if (t === "variables_set" && getVarFieldText(b) === "temperature") {
       hasSetTemperature = true;
-      const n = tryGetAssignedNumber(b);
-      if (n !== null) tempValue = n;
     }
 
-    if (t === "variables_get") hasGetTemperature = true;
+    if (t === "variables_get" && getVarFieldText(b) === "temperature") {
+      hasGetTemperature = true;
+    }
 
     if (t === "controls_if") hasIf = true;
     if (t === "logic_compare") {
@@ -70,23 +71,32 @@ async function validateFirstCondition(
       } catch {}
     }
 
-    if (t === "text_print" || t === "add_text") hasPrint = true;
+    if (t === "text_print" || t === "add_text") {
+      hasPrint = true;
+      if (hasAncestorOfType(b, "controls_if")) printInsideIf = true;
+    }
   }
 
   const hasWarmOutput = lines.some((l) => l.trim().toLowerCase().includes("the weather is warm"));
 
+  const codeMode = typedCodeMode(ws);
   const ok =
-    nonShadowBlocks.length === 0
-      ? hasWarmOutput
-      : hasSetTemperature && hasGetTemperature && hasIf && hasCompare && hasPrint && hasWarmOutput;
+    hasWarmOutput &&
+    (codeMode ||
+      (hasSetTemperature &&
+        hasGetTemperature &&
+        hasIf &&
+        hasCompare &&
+        hasGreaterThanZero &&
+        hasPrint &&
+        printInsideIf));
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
     const usedCore = hasGreaterThanZero && hasIf && hasCompare;
     if (usedCore && count <= 14) stars = 3;
-    else if (count <= 18) stars = 2;
-    else stars = 1;
+    else stars = 2;
   }
 
   return { ok, stars };
@@ -123,16 +133,17 @@ async function validateEvenOrOdd(
   let usedIfElse = false;
   let usedCompare = false;
   let usedModulo = false;
+  let usedIsEven = false;
 
   const blocks = getNonShadowBlocks(ws);
   for (const b of blocks) {
     const t = (b as any).type;
-    if (t === "variables_set") {
+    if (t === "variables_set" && getVarFieldText(b) === "number") {
       hasSetNumber = true;
       const assigned = tryGetAssignedInt(b);
       if (assigned !== null) n = assigned;
     }
-    if (t === "variables_get") hasGetNumber = true;
+    if (t === "variables_get" && getVarFieldText(b) === "number") hasGetNumber = true;
     if (t === "text_print" || t === "add_text") hasPrint = true;
 
     if (t === "controls_if") {
@@ -147,6 +158,13 @@ async function validateEvenOrOdd(
 
     if (t === "logic_compare") usedCompare = true;
     if (t === "math_modulo") usedModulo = true;
+    if (t === "math_number_property") {
+      const prop =
+        typeof (b as any).getFieldValue === "function"
+          ? (b as any).getFieldValue("PROPERTY")
+          : undefined;
+      if (String(prop).toUpperCase().includes("EVEN")) usedIsEven = true;
+    }
     if (t === "math_arithmetic") {
       try {
         const op =
@@ -157,6 +175,8 @@ async function validateEvenOrOdd(
       } catch {}
     }
   }
+
+  const usedEvenCheck = usedIsEven || (usedModulo && usedCompare);
 
   const ok = (() => {
     if (blocks.length === 0) {
@@ -171,7 +191,7 @@ async function validateEvenOrOdd(
       );
       return hasAnyParity;
     }
-    if (!hasSetNumber || !hasGetNumber || !hasPrint) return false;
+    if (!hasSetNumber || !hasGetNumber || !hasPrint || !usedIf || !usedEvenCheck) return false;
     if (n === null) return false;
     const parity = n % 2 === 0 ? "even" : "odd";
     const enExpected = `the number is ${parity}`.toLowerCase();
@@ -186,10 +206,8 @@ async function validateEvenOrOdd(
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore = usedIfElse && usedCompare && usedModulo;
-    if (usedCore && count <= 10) stars = 3;
-    else if ((usedIf || usedCompare || usedModulo) && count <= 14) stars = 2;
-    else stars = 1;
+    if (usedIfElse && usedEvenCheck && count <= 10) stars = 3;
+    else stars = 2;
   }
 
   return { ok, stars };
@@ -231,12 +249,12 @@ async function validateTimeOfDay(
   const blocks = getNonShadowBlocks(ws);
   for (const b of blocks) {
     const t = (b as any).type;
-    if (t === "variables_set") {
+    if (t === "variables_set" && getVarFieldText(b) === "hour") {
       hasSetHour = true;
       const assigned = tryGetAssignedInt(b);
       if (assigned !== null) hour = assigned;
     }
-    if (t === "variables_get") hasGetHour = true;
+    if (t === "variables_get" && getVarFieldText(b) === "hour") hasGetHour = true;
     if (t === "text_print" || t === "add_text") hasPrint = true;
 
     if (t === "controls_if") {
@@ -310,8 +328,8 @@ async function validateTimeOfDay(
   let stars = 0;
   if (ok) {
     const usedCore = ifBlocksCount === 1 && hasElseIfChain && hasElseBranch && usedCompare;
-    if (usedCore && count <= 18) stars = 3;
-    else if (count <= 26) stars = 2;
+    if (usedCore && count <= 28) stars = 3;
+    else if (count <= 36) stars = 2;
     else stars = 1;
   }
 
@@ -345,9 +363,9 @@ async function validateLogicAndOrNot(
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    if (count <= 20)
-      stars = 3; // 3 × (если + два блока вывода) + логика + сравнения
-    else if (count <= 26) stars = 2;
+    if (count <= 28)
+      stars = 3; // 3 × (если + два блока вывода) + логика + сравнения + числа
+    else if (count <= 34) stars = 2;
     else stars = 1;
   }
   return { ok, stars };
@@ -383,8 +401,8 @@ async function validateLogicGateCheck(
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    if (count <= 30) stars = 3;
-    else if (count <= 38) stars = 2;
+    if (count <= 32) stars = 3;
+    else if (count <= 40) stars = 2;
     else stars = 1;
   }
   return { ok, stars };
@@ -406,12 +424,27 @@ async function validateLogicTernary(
     logicCountOf(types, "text_isEmpty") >= 1;
   const ok = outputOk && (typedCodeMode(ws) || structureOk);
 
+  if (!ok) {
+    const lines = outputLines.map((l) => l.trim());
+    if (lines.includes("HAS VALUE") && !lines.includes("NO VALUE")) {
+      const lang = getAppLang();
+      return {
+        ok: false,
+        stars: 0,
+        message:
+          lang === "ru"
+            ? "В выводе HAS VALUE вместо NO VALUE: переменной answer уже присвоено значение. Уберите блок «присвоить answer = …» — переменная должна остаться пустой, тогда сравнение с «ничто» истинно."
+            : "The output shows HAS VALUE instead of NO VALUE: the variable answer already has a value. Remove the “set answer to …” block — the variable must stay unassigned, then the comparison with “null” is true.",
+      };
+    }
+  }
+
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    if (ternary >= 3 && count <= 13)
+    if (ternary >= 3 && count <= 16)
       stars = 3; // три блока вывода + три тернарных + их условия
-    else if (count <= 18) stars = 2;
+    else if (count <= 22) stars = 2;
     else stars = 1;
   }
   return { ok, stars };
@@ -432,8 +465,8 @@ export const conditionsTasks: Pick<
     title: (lang) => (lang === "ru" ? "Задача 12: Первое условие" : "Task 12: First condition"),
     description: (lang) =>
       lang === "ru"
-        ? 'Создайте переменную <strong>temperature</strong> и сохраните в неё какое-либо число. Задача: проверьте, что температура выше нуля. Если это так — выведите фразу <strong>"The weather is warm"</strong>. Если нет — не выводите ничего.<br><br><strong>Откуда брать блоки:</strong> в разделе <strong>«Переменные»</strong> нажмите <strong>«Создать переменную…»</strong> и возьмите блок <strong>«присвоить … = …»</strong>. Условие собирается в разделе <strong>«Логика»</strong>: блок <strong>«если»</strong>, а в его поле — сравнение <strong>«= … > …»</strong> (переменная слева, число 0 справа). Фразу печатайте блоком <strong>«Вывести … цвет …»</strong> из раздела <strong>«Текст»</strong>, вложив его внутрь <strong>«если»</strong>.'
-        : 'Create a variable <strong>temperature</strong> and store any number in it. Task: check that the temperature is above zero. If yes, print <strong>"The weather is warm"</strong>. If not, print nothing.<br><br><strong>Where to get the blocks:</strong> in the <strong>“Variables”</strong> category press <strong>“Create variable…”</strong> and take the <strong>“set … to …”</strong> block. The condition is built in the <strong>“Logic”</strong> category: the <strong>“if”</strong> block, with the <strong>“= … > …”</strong> comparison in its slot (variable on the left, the number 0 on the right). Print the phrase with <strong>“Print … color …”</strong> from the <strong>“Text”</strong> category, placed inside the <strong>“if”</strong> block.',
+        ? 'Создайте переменную <strong>temperature</strong> и сохраните в неё число больше нуля (например, 25). Задача: проверьте, что температура выше нуля. Если это так — выведите фразу <strong>"The weather is warm"</strong>. Если нет — не выводите ничего.<br><br><strong>Откуда брать блоки:</strong> в разделе <strong>«Переменные»</strong> нажмите <strong>«Создать переменную…»</strong> и возьмите блок <strong>«присвоить … = …»</strong>. Условие собирается в разделе <strong>«Логика»</strong>: блок <strong>«если»</strong>, а в его поле — сравнение <strong>«= … > …»</strong> (переменная слева, число 0 справа). Фразу печатайте блоком <strong>«Вывести … цвет …»</strong> из раздела <strong>«Текст»</strong>, вложив его внутрь <strong>«если»</strong>.'
+        : 'Create a variable <strong>temperature</strong> and store a number greater than zero in it (e.g. 25). Task: check that the temperature is above zero. If yes, print <strong>"The weather is warm"</strong>. If not, print nothing.<br><br><strong>Where to get the blocks:</strong> in the <strong>“Variables”</strong> category press <strong>“Create variable…”</strong> and take the <strong>“set … to …”</strong> block. The condition is built in the <strong>“Logic”</strong> category: the <strong>“if”</strong> block, with the <strong>“= … > …”</strong> comparison in its slot (variable on the left, the number 0 on the right). Print the phrase with <strong>“Print … color …”</strong> from the <strong>“Text”</strong> category, placed inside the <strong>“if”</strong> block.',
     hint: (lang) =>
       lang === "ru"
         ? "Пошаговое решение:\n1. Создайте переменную temperature и присвойте ей число больше нуля (например, 25).\n2. В категории «Логика» возьмите блок «если».\n3. В условие блока вложите сравнение: блок «>» из «Логика» — влево переменную temperature, вправо число 0.\n4. Внутрь блока «если» вложите «Вывести … цвет …» с фразой The weather is warm и нажмите «▶», затем «Проверить решение»."
@@ -462,8 +495,8 @@ export const conditionsTasks: Pick<
     title: (lang) => (lang === "ru" ? "Задача 17: Время суток" : "Task 17: Time of Day"),
     description: (lang) =>
       lang === "ru"
-        ? 'Создайте переменную <strong>hour</strong> и сохраните в неё текущий час (число от <strong>0</strong> до <strong>23</strong>). Напишите программу, которая определяет время суток и выводит сообщение:<br><br>Если <strong>hour</strong> от <strong>6</strong> до <strong>11</strong> → <strong>"Good morning!"</strong><br>Если <strong>hour</strong> от <strong>12</strong> до <strong>17</strong> → <strong>"Good afternoon!"</strong><br>Если <strong>hour</strong> от <strong>18</strong> до <strong>22</strong> → <strong>"Good evening!"</strong><br>Иначе → <strong>"Good night!"</strong><br><br><strong>Откуда брать блоки:</strong> один блок <strong>«если»</strong> из раздела <strong>«Логика»</strong> — шестерёнкой добавьте в него два <strong>«иначе если»</strong> и <strong>«иначе»</strong>. Диапазон собирает блок <strong>«… и …»</strong> из того же раздела: в каждую его половину по сравнению <strong>«= … > …»</strong> (например, hour ≥ 6 и hour ≤ 11). Ответ печатайте блоком <strong>«Вывести … цвет …»</strong> из раздела <strong>«Текст»</strong> — по одному в каждую ветку.'
-        : 'Create a variable <strong>hour</strong> and store the current hour (0 to 23). Determine the time of day and print:<br><br>If <strong>hour</strong> is 6..11 → <strong>"Good morning!"</strong><br>If 12..17 → <strong>"Good afternoon!"</strong><br>If 18..22 → <strong>"Good evening!"</strong><br>Else → <strong>"Good night!"</strong><br><br><strong>Where to get the blocks:</strong> one <strong>“if”</strong> block from the <strong>“Logic”</strong> category — use its gear to add two <strong>“else if”</strong> and an <strong>“else”</strong>. Each range is built with the <strong>“… and …”</strong> block from the same category, holding two <strong>“= … > …”</strong> comparisons (for example hour ≥ 6 and hour ≤ 11). Print each answer with <strong>“Print … color …”</strong> from the <strong>“Text”</strong> category — one per branch.',
+        ? 'Создайте переменную <strong>hour</strong> и сохраните в неё текущий час (число от <strong>0</strong> до <strong>23</strong>). Напишите программу, которая определяет время суток и выводит сообщение:<br><br>Если <strong>hour</strong> от <strong>6</strong> до <strong>11</strong> → <strong>"Good morning!"</strong><br>Если <strong>hour</strong> от <strong>12</strong> до <strong>17</strong> → <strong>"Good afternoon!"</strong><br>Если <strong>hour</strong> от <strong>18</strong> до <strong>22</strong> → <strong>"Good evening!"</strong><br>Иначе → <strong>"Good night!"</strong><br><br><strong>Откуда брать блоки:</strong> один блок <strong>«если»</strong> из раздела <strong>«Логика»</strong> — шестерёнкой добавьте в него два <strong>«иначе если»</strong> и <strong>«иначе»</strong>. Диапазон собирает блок <strong>«… и …»</strong> из того же раздела: в каждую его половину по сравнению <strong>«= … > …»</strong> (например, hour ≥ 6 и hour ≤ 11). Ответ печатайте блоком <strong>«Вывести … цвет …»</strong> из раздела <strong>«Текст»</strong> — по одному в каждую ветку.<br><br>★★★ — один блок «если» с двумя «иначе если», «иначе» и проверками диапазонов.'
+        : 'Create a variable <strong>hour</strong> and store the current hour (0 to 23). Determine the time of day and print:<br><br>If <strong>hour</strong> is 6..11 → <strong>"Good morning!"</strong><br>If 12..17 → <strong>"Good afternoon!"</strong><br>If 18..22 → <strong>"Good evening!"</strong><br>Else → <strong>"Good night!"</strong><br><br><strong>Where to get the blocks:</strong> one <strong>“if”</strong> block from the <strong>“Logic”</strong> category — use its gear to add two <strong>“else if”</strong> and an <strong>“else”</strong>. Each range is built with the <strong>“… and …”</strong> block from the same category, holding two <strong>“= … > …”</strong> comparisons (for example hour ≥ 6 and hour ≤ 11). Print each answer with <strong>“Print … color …”</strong> from the <strong>“Text”</strong> category — one per branch.<br><br>★★★ — one “if” block with two “else if”, “else” and range checks.',
     hint: (lang) =>
       lang === "ru"
         ? "Пошаговое решение:\n1. Создайте переменную hour и присвойте ей число от 0 до 23 (например, 9).\n2. Возьмите блок «если» из «Логика», нажмите шестерёнку и добавьте два «иначе если» и один «иначе».\n3. Проверка диапазона: блок «и» из «Логика» объединяет два сравнения — «hour ≥ 6» и «hour ≤ 11». Аналогично для 12..17 и 18..22.\n4. В каждую ветку вставьте «Вывести … цвет …»: «Good morning!», «Good afternoon!», «Good evening!», в «иначе» — «Good night!».\n5. Запустите код и проверьте вывод."
@@ -509,12 +542,12 @@ export const conditionsTasks: Pick<
       lang === "ru" ? "Задача 16: Выбор без «если»" : "Task 16: Choosing without if",
     description: (lang) =>
       lang === "ru"
-        ? `У команды «если» есть короткая замена — <strong>тернарный оператор</strong>. Это блок <strong>«выбрать по … | если истина … | если ложь …»</strong> из раздела «Логика»: сначала он проверяет условие, а затем сам возвращает одно из двух значений. Поэтому его вставляют прямо внутрь другого блока, например «Вывести … цвет …», — отдельная команда «если» не нужна.<br><br><strong>Задание.</strong> Напечатайте три строки, в каждой — один такой блок:<br>1) условие «7 больше 3»: если истина — текст <strong>MORE</strong>, если ложь — текст <strong>LESS</strong>;<br>2) условие — блок <strong>«… пуст»</strong> из раздела «Текст» с пустым текстом внутри: если истина — <strong>EMPTY</strong>, если ложь — <strong>NOT EMPTY</strong>;<br>3) создайте переменную <strong>answer</strong> и <strong>ничего</strong> ей не присваивайте; условие — сравнение её с блоком <strong>«ничто»</strong> (null): если истина — <strong>NO VALUE</strong>, если ложь — <strong>HAS VALUE</strong>.<br><br><strong>Куда писать текст.</strong> В слотах «если истина» и «если ложь» уже стоят пустые поля <strong>«текст»</strong> — впишите нужное слово прямо в них, отдельный блок «текст» добавлять не нужно.<br><br>Правильный вывод: <strong>MORE</strong>, <strong>EMPTY</strong>, <strong>NO VALUE</strong> — и ни одного блока «если».<br><br>★★★ — все три строки собраны тернарным оператором, без «если».`
-        : `The “if” command has a short replacement — the <strong>ternary operator</strong>. It is the <strong>“test … | if true … | if false …”</strong> block from the “Logic” category: first it checks a condition, then it returns one of two values by itself. That is why you place it right inside another block, such as “Print … color …” — no separate “if” command is needed.<br><br><strong>Your task.</strong> Print three lines, each with one such block:<br>1) condition “7 is greater than 3”: if true — the text <strong>MORE</strong>, if false — the text <strong>LESS</strong>;<br>2) condition — the <strong>“… is empty”</strong> block from the “Text” category with an empty text inside: if true — <strong>EMPTY</strong>, if false — <strong>NOT EMPTY</strong>;<br>3) create a variable <strong>answer</strong> and <strong>do not assign</strong> it anything; condition — compare it with the <strong>“null”</strong> block: if true — <strong>NO VALUE</strong>, if false — <strong>HAS VALUE</strong>.<br><br><strong>Where to type the text.</strong> The “if true” and “if false” slots already hold empty <strong>“text”</strong> fields — type the word right into them; you do not need to add a separate “text” block.<br><br>The correct output: <strong>MORE</strong>, <strong>EMPTY</strong>, <strong>NO VALUE</strong> — and not a single “if” block.<br><br>★★★ — all three lines use the ternary operator, without “if”.`,
+        ? `У команды «если» есть короткая замена — <strong>тернарный оператор</strong>. Это блок <strong>«выбрать по … | если истина … | если ложь …»</strong> из раздела «Логика»: сначала он проверяет условие, а затем сам возвращает одно из двух значений. Поэтому его вставляют прямо внутрь другого блока, например «Вывести … цвет …», — отдельная команда «если» не нужна.<br><br><strong>Задание.</strong> Напечатайте три строки, в каждой — один такой блок:<br>1) условие «7 больше 3»: если истина — текст <strong>MORE</strong>, если ложь — текст <strong>LESS</strong>;<br>2) условие — блок <strong>«… пуст»</strong> из раздела «Текст» с пустым текстом внутри: если истина — <strong>EMPTY</strong>, если ложь — <strong>NOT EMPTY</strong>;<br>3) создайте переменную <strong>answer</strong> и <strong>ничего</strong> ей не присваивайте; условие — сравнение её с блоком <strong>«ничто»</strong> (null): если истина — <strong>NO VALUE</strong>, если ложь — <strong>HAS VALUE</strong>. Блок «присвоить answer …» <strong>не добавляйте</strong>: он запишет 0, и сравнение с «ничто» станет ложным — получится HAS VALUE. Переменную создайте кнопкой «Создать переменную…» в разделе «Переменные», затем перетащите на поле саму переменную answer.<br><br><strong>Куда писать текст.</strong> В слотах «если истина» и «если ложь» уже стоят пустые поля <strong>«текст»</strong> — впишите нужное слово прямо в них, отдельный блок «текст» добавлять не нужно.<br><br>Правильный вывод: <strong>MORE</strong>, <strong>EMPTY</strong>, <strong>NO VALUE</strong> — и ни одного блока «если».<br><br>★★★ — все три строки собраны тернарным оператором, без «если».`
+        : `The “if” command has a short replacement — the <strong>ternary operator</strong>. It is the <strong>“test … | if true … | if false …”</strong> block from the “Logic” category: first it checks a condition, then it returns one of two values by itself. That is why you place it right inside another block, such as “Print … color …” — no separate “if” command is needed.<br><br><strong>Your task.</strong> Print three lines, each with one such block:<br>1) condition “7 is greater than 3”: if true — the text <strong>MORE</strong>, if false — the text <strong>LESS</strong>;<br>2) condition — the <strong>“… is empty”</strong> block from the “Text” category with an empty text inside: if true — <strong>EMPTY</strong>, if false — <strong>NOT EMPTY</strong>;<br>3) create a variable <strong>answer</strong> and <strong>do not assign</strong> it anything; condition — compare it with the <strong>“null”</strong> block: if true — <strong>NO VALUE</strong>, if false — <strong>HAS VALUE</strong>. Do <strong>not</strong> add the “set answer to …” block: it stores 0, making the comparison with “null” false — you get HAS VALUE. Create the variable with the “Create variable…” button in the Variables category, then drag the answer variable itself onto the workspace.<br><br><strong>Where to type the text.</strong> The “if true” and “if false” slots already hold empty <strong>“text”</strong> fields — type the word right into them; you do not need to add a separate “text” block.<br><br>The correct output: <strong>MORE</strong>, <strong>EMPTY</strong>, <strong>NO VALUE</strong> — and not a single “if” block.<br><br>★★★ — all three lines use the ternary operator, without “if”.`,
     hint: (lang) =>
       lang === "ru"
-        ? `Пошаговое решение:\n1. В категории «Логика» найдите блок «выбрать по … | если истина … | если ложь …» — это тернарный оператор. Он короче блока «если» и вставляется внутрь других блоков, потому что сам является значением.\n2. В поле «выбрать по» — сравнение «7 > 3», в «если истина» — текст MORE, в «если ложь» — LESS. Вложите весь блок в «Вывести … цвет …». Запустите: MORE.\n3. Поставьте ниже ещё один блок «выбрать по»: условие — блок «… пуст» из «Текст» с пустым текстом внутри, «если истина» — EMPTY, «если ложь» — NOT EMPTY.\n4. И ещё один «выбрать по»: создайте переменную answer (категория «Переменные») и больше ничего ей не присваивайте. Условие — сравнение «answer = ничто»: блок «= … > …» из «Логика», слева переменная, справа блок «ничто».\n5. «если истина» — NO VALUE, «если ложь» — HAS VALUE. Запустите: сравнение истинно, потому что значения у переменной нет.\n6. Проверьте вывод (MORE, EMPTY, NO VALUE) и нажмите «Проверить решение».`
-        : `Step by step:\n1. In the Logic category find the “test … | if true … | if false …” block — that is the ternary operator. It is shorter than the “if” command and it fits inside other blocks because it is itself a value.\n2. The “test” field takes the comparison “7 > 3”, “if true” takes the text MORE, “if false” takes LESS. Wrap the whole block in “Print … color …”. Run: MORE.\n3. Add another “test” block below it: the condition is the “… is empty” block from Text with an empty text inside, “if true” EMPTY, “if false” NOT EMPTY.\n4. One more “test” block: create the variable answer (Variables category) and never assign it anything. The condition is “answer = null”: the “= … > …” block from Logic, the variable on the left, the “null” block on the right.\n5. “if true” NO VALUE, “if false” HAS VALUE. Run: the comparison is true because the variable holds no value.\n6. Check the output (MORE, EMPTY, NO VALUE) and press “Check solution”.`,
+        ? `Пошаговое решение:\n1. В категории «Логика» найдите блок «выбрать по … | если истина … | если ложь …» — это тернарный оператор. Он короче блока «если» и вставляется внутрь других блоков, потому что сам является значением.\n2. В поле «выбрать по» — сравнение «7 > 3», в «если истина» — текст MORE, в «если ложь» — LESS. Вложите весь блок в «Вывести … цвет …». Запустите: MORE.\n3. Поставьте ниже ещё один блок «выбрать по»: условие — блок «… пуст» из «Текст» с пустым текстом внутри, «если истина» — EMPTY, «если ложь» — NOT EMPTY.\n4. И ещё один «выбрать по». В разделе «Переменные» нажмите «Создать переменную…» и введите answer; блок «присвоить answer …» не добавляйте — он сразу запишет 0. Перетащите на поле блок-переменную answer и вставьте её в сравнение «answer = ничто»: блок «= … > …» из «Логика», справа — блок «ничто». Если «присвоить answer …» уже стоит на поле, удалите его: переменная останется, а значение снова станет «ничто».\n5. «если истина» — NO VALUE, «если ложь» — HAS VALUE. Запустите: сравнение истинно, потому что значения у переменной нет.\n6. Проверьте вывод (MORE, EMPTY, NO VALUE) и нажмите «Проверить решение».`
+        : `Step by step:\n1. In the Logic category find the “test … | if true … | if false …” block — that is the ternary operator. It is shorter than the “if” command and it fits inside other blocks because it is itself a value.\n2. The “test” field takes the comparison “7 > 3”, “if true” takes the text MORE, “if false” takes LESS. Wrap the whole block in “Print … color …”. Run: MORE.\n3. Add another “test” block below it: the condition is the “… is empty” block from Text with an empty text inside, “if true” EMPTY, “if false” NOT EMPTY.\n4. One more “test” block. In the Variables category press “Create variable…” and type answer; do not add the “set answer to …” block — it immediately stores 0. Drag the answer variable block onto the workspace and put it into the “answer = null” comparison: the “= … > …” block from Logic with the “null” block on the right. If “set answer to …” is already on the workspace, delete it: the variable stays and its value becomes “null” again.\n5. “if true” NO VALUE, “if false” HAS VALUE. Run: the comparison is true because the variable holds no value.\n6. Check the output (MORE, EMPTY, NO VALUE) and press “Check solution”.`,
     infoTopics: ["ternary_null"],
     validate: validateLogicTernary,
   },

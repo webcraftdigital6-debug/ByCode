@@ -25,11 +25,13 @@ import { initAuthUI } from "./authUI";
 import { addAuthChangeListener } from "./authClient";
 import "./index.css";
 import {
+  VISIBLE_TASK_DIFFICULTIES,
   initTaskValidation,
   setActiveTask,
   getActiveTask,
   getEntryTask,
   getFirstUnsolvedTask,
+  isDifficultyVisible,
   setActiveDifficulty,
   getActiveDifficulty,
   tasks,
@@ -1782,6 +1784,8 @@ function refreshWorkspaceWithCustomToolbox() {
     // активный уровень подсвечивается рамкой (is-active)
     const toggle = (btn: HTMLButtonElement | null, key: TaskDifficulty) => {
       if (!btn) return;
+      // Скрытые разделы не показываем в выборе уровня, пока их контент не готов.
+      btn.hidden = !isDifficultyVisible(key);
       btn.classList.toggle("is-active", diff === key);
     };
     toggle(taskDifficultyBasicBtn, "basic");
@@ -1789,12 +1793,16 @@ function refreshWorkspaceWithCustomToolbox() {
     toggle(taskDifficultyAdvancedBtn, "advanced");
   };
   const activateDifficulty = (difficulty: TaskDifficulty) => {
-    setActiveDifficulty(difficulty);
-    setActiveTask(getEntryTask(difficulty));
+    // Скрытый уровень недоступен и из кода: переключаемся на первый доступный.
+    const next = isDifficultyVisible(difficulty)
+      ? difficulty
+      : VISIBLE_TASK_DIFFICULTIES[0] || "basic";
+    setActiveDifficulty(next);
+    setActiveTask(getEntryTask(next));
     setDifficultyUI();
     if (taskSidebar) taskSidebar.classList.remove("mode-select");
     try {
-      localStorage.setItem(TASK_DIFFICULTY_PREF_KEY, difficulty);
+      localStorage.setItem(TASK_DIFFICULTY_PREF_KEY, next);
     } catch {}
   };
   if (taskDifficultyBasicBtn) {
@@ -1812,30 +1820,34 @@ function refreshWorkspaceWithCustomToolbox() {
       activateDifficulty("advanced");
     });
   }
+  // Восстанавливаем уровень задач. Сохранённый, но скрытый уровень заменяем
+  // на первый доступный: иначе открывались бы задачи невидимого раздела.
+  let restored: TaskDifficulty = VISIBLE_TASK_DIFFICULTIES[0] || "basic";
   try {
     const savedDifficulty = localStorage.getItem(TASK_DIFFICULTY_PREF_KEY);
     if (
-      savedDifficulty === "basic" ||
-      savedDifficulty === "fixbugs" ||
-      savedDifficulty === "advanced"
+      (savedDifficulty === "basic" ||
+        savedDifficulty === "fixbugs" ||
+        savedDifficulty === "advanced") &&
+      isDifficultyVisible(savedDifficulty)
     ) {
-      const restored: TaskDifficulty = savedDifficulty;
-      setActiveDifficulty(restored);
-      setActiveTask(getEntryTask(restored));
-      if (taskSidebar) taskSidebar.classList.remove("mode-select");
-      // Статус авторизованности ещё не известен (запрос /api/auth/me в пути):
-      // как только выяснится, что пользователь зарегистрирован и всё ещё
-      // стоит на первой задаче уровня — переключаем на первую нерешённую.
-      const guestEntry = getActiveTask();
-      let entryResumed = false;
-      addAuthChangeListener((user) => {
-        if (entryResumed || !user || getActiveTask() !== guestEntry) return;
-        entryResumed = true;
-        const resume = getFirstUnsolvedTask(restored);
-        if (resume !== guestEntry) setActiveTask(resume);
-      });
+      restored = savedDifficulty;
     }
   } catch {}
+  setActiveDifficulty(restored);
+  setActiveTask(getEntryTask(restored));
+  if (taskSidebar) taskSidebar.classList.remove("mode-select");
+  // Статус авторизованности ещё не известен (запрос /api/auth/me в пути):
+  // как только выяснится, что пользователь зарегистрирован и всё ещё
+  // стоит на первой задаче уровня — переключаем на первую нерешённую.
+  const guestEntry = getActiveTask();
+  let entryResumed = false;
+  addAuthChangeListener((user) => {
+    if (entryResumed || !user || getActiveTask() !== guestEntry) return;
+    entryResumed = true;
+    const resume = getFirstUnsolvedTask(restored);
+    if (resume !== guestEntry) setActiveTask(resume);
+  });
   setDifficultyUI();
   // Первичная синхронизация после инициализации workspace (без авто-выполнения)
   scheduleAceSync();

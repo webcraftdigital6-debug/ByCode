@@ -52,7 +52,6 @@ export async function showSolution(taskId: TaskId): Promise<boolean> {
 
     // Смещаем решение вправо от занятой области, чтобы не перекрыть
     // блоки ученика — сравнение «бок о бок»
-    const metrics = ws.getMetrics();
     let offsetX = 40;
     try {
       const blocks = ws.getAllBlocks(false);
@@ -61,30 +60,57 @@ export async function showSolution(taskId: TaskId): Promise<boolean> {
         const w = (b as unknown as { width?: number }).width ?? 100;
         offsetX = Math.max(offsetX, xy.x + w + 80);
       }
-      if (metrics && Number.isFinite(metrics.viewWidth)) {
-        offsetX = Math.min(offsetX, Math.max(40, metrics.viewWidth - 300));
-      }
     } catch {
       /* дефолтное смещение */
     }
 
     const dom = Blockly.utils.xml.textToDom(text);
-    // Парсим блоки и переносим со смещением
+    // Парсим блоки и переносим со смещением, сохраняя взаимное положение
+    // корневых блоков (например, определение функции и её вызовы).
     const kids = Array.from(dom.children || []);
+    let baseX: number | null = null;
+    let baseY: number | null = null;
     for (const kid of kids) {
-      if ((kid as Element).tagName.toLowerCase() === "variables") continue;
+      const el = kid as Element;
+      if (el.tagName.toLowerCase() === "variables") continue;
+      const xmlX = Number(el.getAttribute("x")) || 0;
+      const xmlY = Number(el.getAttribute("y")) || 0;
       const block = Blockly.Xml.domToBlock(
-        kid as Element,
+        el,
         ws,
       ) as Blockly.BlockSvg;
       try {
         const xy = block.getRelativeToSurfaceXY();
-        block.moveBy(offsetX - xy.x, 40 - xy.y);
+        if (baseX === null) baseX = xmlX;
+        if (baseY === null) baseY = xmlY;
+        const targetX = offsetX + (xmlX - baseX);
+        const targetY = 40 + (xmlY - baseY);
+        block.moveBy(targetX - xy.x, targetY - xy.y);
         // Разворачиваем свёрнутые блоки для читаемости
         if (typeof block.setCollapsed === "function") block.setCollapsed(false);
+        // Отключаем блоки эталона: они нужны для визуального сравнения и не
+        // должны удваивать вывод при запуске или штрафовать счётчик блоков.
+        const descendants =
+          typeof block.getDescendants === "function"
+            ? block.getDescendants(false)
+            : [block];
+        for (const desc of descendants) {
+          if (typeof (desc as any).setDisabledReason === "function") {
+            (desc as any).setDisabledReason(true, "reference_solution");
+          } else if (typeof (desc as any).setEnabled === "function") {
+            (desc as any).setEnabled(false);
+          }
+        }
       } catch {
         /* позиционирование не критично */
       }
+    }
+    // Показываем оба решения в кадре: иначе эталон может оказаться за
+    // пределами видимой области, и ученик решит, что он не появился.
+    try {
+      if (typeof (ws as any).zoomToFit === "function") (ws as any).zoomToFit();
+    } catch {
+      /* изменение масштаба не критично */
     }
     return true;
   } catch {

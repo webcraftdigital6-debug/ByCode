@@ -63,14 +63,16 @@ async function validateListForEach(
     if (t === "text_print" || t === "add_text") hasPrint = true;
   }
 
-  const ok = hasSequence && hasSum && (typedCodeMode(ws) || hasPrint);
+  const codeMode = typedCodeMode(ws);
+  const structureOk = usedListCreate && usedForEach && hasPrint && hasSetSum && hasGetSum;
+  const ok = hasSequence && hasSum && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore = usedForEach && usedListCreate && (usedMathChange || usedArithmetic);
+    const usedCore = structureOk && (usedMathChange || usedArithmetic);
     if (usedCore && count <= 16) stars = 3;
-    else if (count <= 24) stars = 2;
+    else if (usedForEach && hasPrint) stars = 2;
     else stars = 1;
   }
 
@@ -120,14 +122,15 @@ async function validateSublistForEach(
     if (t === "text_print" || t === "add_text") hasPrint = true;
   }
 
-  const ok = hasSequence && (typedCodeMode(ws) || hasPrint);
+  const codeMode = typedCodeMode(ws);
+  const structureOk = usedListCreate && usedGetSublist && usedForEach && hasPrint;
+  const ok = hasSequence && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore = usedListCreate && usedGetSublist && usedForEach;
-    if (usedCore && count <= 16) stars = 3;
-    else if (count <= 24) stars = 2;
+    if (structureOk && count <= 16) stars = 3;
+    else if (usedForEach && hasPrint) stars = 2;
     else stars = 1;
   }
 
@@ -212,19 +215,23 @@ async function validateListFilterEven(
 
   const usedEvenCheck = usedIsEven || (usedModulo && usedCompare);
 
-  const ok = hasSequence && hasSum && (typedCodeMode(ws) || hasPrint);
+  const codeMode = typedCodeMode(ws);
+  const structureOk =
+    usedListCreate &&
+    usedForEach &&
+    usedIf &&
+    usedEvenCheck &&
+    hasPrint &&
+    hasSetSum &&
+    hasGetSum;
+  const ok = hasSequence && hasSum && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore =
-      usedListCreate &&
-      usedForEach &&
-      usedIf &&
-      usedEvenCheck &&
-      (usedMathChange || usedArithmetic);
+    const usedCore = structureOk && (usedMathChange || usedArithmetic);
     if (usedCore && count <= 20) stars = 3;
-    else if (count <= 28) stars = 2;
+    else if (usedForEach && usedIf && hasPrint) stars = 2;
     else stars = 1;
   }
 
@@ -305,14 +312,23 @@ async function validateListFilterEvenMinMax(
 
   const usedEvenCheck = usedIsEven || (usedModulo && usedCompare);
 
-  const ok = hasSequence && hasMin && hasMax && (typedCodeMode(ws) || hasPrint);
+  const codeMode = typedCodeMode(ws);
+  const structureOk =
+    usedListCreate &&
+    usedForEach &&
+    usedIf &&
+    usedEvenCheck &&
+    usedMathOnList &&
+    usedMin &&
+    usedMax &&
+    hasPrint;
+  const ok = hasSequence && hasMin && hasMax && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore = usedForEach && usedIf && usedEvenCheck && usedMathOnList;
-    if (usedCore && count <= 28) stars = 3;
-    else if (count <= 40) stars = 2;
+    if (structureOk && count <= 28) stars = 3;
+    else if (usedForEach && usedIf && usedMathOnList) stars = 2;
     else stars = 1;
   }
 
@@ -391,15 +407,28 @@ async function validateListFilterEvenAvg(
 
   const usedEvenCheck = usedIsEven || (usedModulo && usedCompare);
 
-  const ok = hasCount && hasSum && hasAvg && (typedCodeMode(ws) || hasPrint);
+  const codeMode = typedCodeMode(ws);
+  const structureOk =
+    usedListCreate &&
+    usedForEach &&
+    usedIf &&
+    usedEvenCheck &&
+    usedDivide &&
+    hasPrint &&
+    hasSetSum &&
+    hasGetSum &&
+    hasSetCount &&
+    hasGetCount &&
+    hasSetAvg &&
+    hasGetAvg;
+  const ok = hasCount && hasSum && hasAvg && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore =
-      usedForEach && usedIf && usedEvenCheck && usedDivide && (usedMathChange || usedArithmetic);
+    const usedCore = structureOk && (usedMathChange || usedArithmetic);
     if (usedCore && count <= 26) stars = 3;
-    else if (count <= 36) stars = 2;
+    else if (usedForEach && usedIf && usedDivide) stars = 2;
     else stars = 1;
   }
 
@@ -450,14 +479,22 @@ async function validateListFilterEvenMedian(
 
   const usedEvenCheck = usedIsEven || (usedModulo && usedCompare);
 
-  const ok = hasCount && hasMedian && (typedCodeMode(ws) || hasPrint);
+  const codeMode = typedCodeMode(ws);
+  const structureOk =
+    usedListCreate &&
+    usedForEach &&
+    usedIf &&
+    usedEvenCheck &&
+    usedLength &&
+    usedGetIndex &&
+    hasPrint;
+  const ok = hasCount && hasMedian && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore = usedForEach && usedIf && usedEvenCheck && usedLength && usedGetIndex;
-    if (usedCore && count <= 32) stars = 3;
-    else if (count <= 44) stars = 2;
+    if (structureOk && count <= 32) stars = 3;
+    else if (usedForEach && usedIf && usedLength) stars = 2;
     else stars = 1;
   }
 
@@ -522,15 +559,25 @@ async function validateListSumEvenPositions(
 
   const usedEvenCheck = usedIsEven || (usedModulo && usedCompare);
 
-  const ok = hasSum && (typedCodeMode(ws) || hasPrint);
+  const codeMode = typedCodeMode(ws);
+  const structureOk =
+    usedFor &&
+    usedIf &&
+    usedEvenCheck &&
+    usedGetIndex &&
+    (usedMathChange || usedArithmetic) &&
+    hasPrint &&
+    hasSetList &&
+    hasGetList &&
+    hasSetSum &&
+    hasGetSum;
+  const ok = hasSum && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore =
-      usedFor && usedIf && usedEvenCheck && usedGetIndex && (usedMathChange || usedArithmetic);
-    if (usedCore && count <= 26) stars = 3;
-    else if (count <= 38) stars = 2;
+    if (structureOk && count <= 26) stars = 3;
+    else if (usedFor && usedIf && usedGetIndex) stars = 2;
     else stars = 1;
   }
 
@@ -567,14 +614,16 @@ async function validateListSortMinMax(
     if (t === "variables_get" && (v === "list" || v === "numbers")) hasGetList = true;
   }
 
-  const ok = hasMin && hasMax && (typedCodeMode(ws) || hasPrint);
+  const ok = hasMin && hasMax && (typedCodeMode(ws) || (usedSort && usedGetIndex && hasPrint));
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    const usedCore = usedSort && usedGetIndex;
-    if (usedCore && count <= 13) stars = 3;
-    else if (count <= 20) stars = 2;
+    // Эталон: список + сортировка + два «взять элемент» = 16 блоков
+    // (число 1 в позиции «взять № 1» — обычный блок, не shadow).
+    const usedCore = usedListCreate && usedSort && usedGetIndex && hasSetList && hasGetList;
+    if (usedCore && count <= 18) stars = 3;
+    else if (usedSort && usedGetIndex) stars = 2;
     else stars = 1;
   }
 
@@ -1071,7 +1120,7 @@ export const listsTasks: Pick<
     title: (lang) => (lang === "ru" ? "Задача 56: Разделить и склеить" : "Task 56: Split and Join"),
     description: (lang) =>
       lang === "ru"
-        ? `Одна строка может хранить несколько значений — их разделяют запятыми (так устроены CSV-файлы и таблицы). Научитесь превращать текст в список и обратно.<br><br>1. Создайте переменную <strong>parts</strong> и присвойте её результат блока <strong>«сделать список из текста … с разделителем …»</strong>: текст — <code>10,20,30</code>, разделитель — <code>,</code><br>2. Блоком <strong>«для каждого элемента … в списке …»</strong> пройдите по списку parts и напечатайте каждый элемент — получится три строки: <strong>10</strong>, <strong>20</strong>, <strong>30</strong>.<br>3. Тем же блоком, но в режиме <strong>«собрать текст из списка … с разделителем …»</strong> со разделителем <code>-</code>, напечатайте четвёртую строку: <strong>10-20-30</strong>.<br><br><strong>Откуда брать блоки:</strong> оба режима у одного блока из раздела <strong>«Списки»</strong> — его выпадающий список переключает <strong>«сделать список из текста … с разделителем …»</strong> в <strong>«собрать текст из списка … с разделителем …»</strong>. В переменную результат кладёт <strong>«присвоить … = …»</strong> из <strong>«Переменные»</strong>, по элементам ведёт <strong>«для каждого элемента … в списке …»</strong> из <strong>«Циклы»</strong>, строки печатает <strong>«Вывести … цвет …»</strong> из <strong>«Текст»</strong>.<br><br>Слово <strong>split</strong> значит «разделять», <strong>join</strong> — «соединять». После разделения элементы — это ТЕКСТ, даже если выглядят как числа: «10» + 1 даст «101», а не 11.<br><br>★★★ — список создан один раз и лежит в переменной, его используют и для цикла, и для склейки.`
+        ? `Одна строка может хранить несколько значений — их разделяют запятыми (так устроены CSV-файлы и таблицы). Научитесь превращать текст в список и обратно.<br><br>1. Создайте переменную <strong>parts</strong> и присвойте её результат блока <strong>«сделать список из текста … с разделителем …»</strong>: текст — <code>10,20,30</code>, разделитель — <code>,</code><br>2. Блоком <strong>«для каждого элемента … в списке …»</strong> пройдите по списку parts и напечатайте каждый элемент — получится три строки: <strong>10</strong>, <strong>20</strong>, <strong>30</strong>.<br>3. Тем же блоком, но в режиме <strong>«собрать текст из списка … с разделителем …»</strong> с разделителем <code>-</code>, напечатайте четвёртую строку: <strong>10-20-30</strong>.<br><br><strong>Откуда брать блоки:</strong> оба режима у одного блока из раздела <strong>«Списки»</strong> — его выпадающий список переключает <strong>«сделать список из текста … с разделителем …»</strong> в <strong>«собрать текст из списка … с разделителем …»</strong>. В переменную результат кладёт <strong>«присвоить … = …»</strong> из <strong>«Переменные»</strong>, по элементам ведёт <strong>«для каждого элемента … в списке …»</strong> из <strong>«Циклы»</strong>, строки печатает <strong>«Вывести … цвет …»</strong> из <strong>«Текст»</strong>.<br><br>Слово <strong>split</strong> значит «разделять», <strong>join</strong> — «соединять». После разделения элементы — это ТЕКСТ, даже если выглядят как числа: «10» + 1 даст «101», а не 11.<br><br>★★★ — список создан один раз и лежит в переменной, его используют и для цикла, и для склейки.`
         : `One line of text can hold several values, separated by commas (that is how CSV files and spreadsheets work). Learn to turn text into a list and back.<br><br>1. Create a variable <strong>parts</strong> and set it to the result of the <strong>“make list from text … with delimiter …”</strong> block: text <code>10,20,30</code>, delimiter <code>,</code><br>2. Use <strong>“for each item … in list …”</strong> to walk the list parts and print every item — three lines: <strong>10</strong>, <strong>20</strong>, <strong>30</strong>.<br>3. With the same block in mode <strong>“make text from list … with delimiter …”</strong> and the delimiter <code>-</code>, print a fourth line: <strong>10-20-30</strong>.<br><br><strong>Where to get the blocks:</strong> both modes live on one block from the <strong>“Lists”</strong> category — its dropdown switches <strong>“make list from text … with delimiter …”</strong> into <strong>“make text from list … with delimiter …”</strong>. The result is stored with <strong>“set … to …”</strong> from <strong>“Variables”</strong>, the walk uses <strong>“for each item … in list …”</strong> from <strong>“Loops”</strong>, and each line prints with <strong>“Print … color …”</strong> from <strong>“Text”</strong>.<br><br><strong>Split</strong> means “cut apart”, <strong>join</strong> means “connect”. After splitting the items are TEXT even when they look like numbers: “10” + 1 gives “101”, not 11.<br><br>★★★ — the list is built once, kept in a variable, and reused for both the loop and the join.`,
     hint: (lang) =>
       lang === "ru"

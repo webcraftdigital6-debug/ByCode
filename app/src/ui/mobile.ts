@@ -3,6 +3,7 @@
  */
 
 import * as Blockly from "blockly/core";
+import { hasDifficultyChoice } from "../tasks";
 
 const MOBILE_BREAKPOINT = "(max-width: 768px)";
 const COMPACT_MOBILE_BREAKPOINT = "(max-width: 540px)";
@@ -53,6 +54,12 @@ export function initMobileUI(options: {
   mobileToolboxBackdrop = document.getElementById("mobileToolboxBackdrop");
   taskSidebar = document.getElementById("taskSidebar");
   taskSolutionBtn = document.getElementById("taskSolutionBtn");
+
+  // Выбор уровня показываем, только если уровней действительно несколько.
+  const difficultyMenuItem = mobileMenuPanel?.querySelector<HTMLElement>(
+    '[data-action="taskDifficultySelect"]',
+  );
+  if (difficultyMenuItem) difficultyMenuItem.hidden = !hasDifficultyChoice();
 
   const mobileMenuBtn = document.getElementById("mobileMenuBtn");
   const mq = window.matchMedia(MOBILE_BREAKPOINT);
@@ -151,7 +158,9 @@ export function initMobileUI(options: {
             return;
           }
           toggleTaskSidebar(true);
-          if (taskSidebar) taskSidebar.classList.add("mode-select");
+          if (taskSidebar && hasDifficultyChoice()) {
+            taskSidebar.classList.add("mode-select");
+          }
           setMobileMenuOpen(false);
           return;
         }
@@ -189,7 +198,7 @@ export function toggleTaskSidebar(force?: boolean): void {
   const next = force !== undefined ? force : !isOpen;
 
   sidebar.classList.toggle("open", next);
-  if (next && !isMobile) {
+  if (next && !isMobile && hasDifficultyChoice()) {
     sidebar.classList.add("mode-select");
   }
   if (pageContainer && !isMobile) {

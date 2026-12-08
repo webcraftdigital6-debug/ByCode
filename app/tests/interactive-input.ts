@@ -18,6 +18,8 @@ export const INPUT_ANSWERS: Partial<Record<TaskId, string[]>> = {
   in_count_to_n: ["4"],
   in_times_table: ["7"],
   fb_input: ["Маша"],
+  // Ответы для игры «Угадай число»: меньше, больше, в точку (secret = 6).
+  guess_game: ["3", "9", "6"],
 };
 
 /**

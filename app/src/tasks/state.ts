@@ -10,6 +10,28 @@ let activeDifficulty: TaskDifficulty = "basic";
 
 export const FREE_TASK_NAV = true;
 
+/**
+ * Уровни задач, доступные в интерфейсе. Сейчас открыта только «Основа»:
+ * «Найди ошибку» и «Продвинутый» временно скрыты. Задачи остаются в реестре,
+ * поэтому вернуть раздел можно, добавив его в этот список.
+ */
+export const VISIBLE_TASK_DIFFICULTIES: readonly TaskDifficulty[] = ["basic"];
+
+/**
+ * Есть ли выбор между уровнями. Если доступен один уровень, экран выбора
+ * не показываем — сразу открываем задачи этого уровня.
+ */
+export function hasDifficultyChoice(): boolean {
+  return VISIBLE_TASK_DIFFICULTIES.length > 1;
+}
+
+/**
+ * Доступен ли уровень задач в интерфейсе.
+ */
+export function isDifficultyVisible(difficulty: TaskDifficulty): boolean {
+  return VISIBLE_TASK_DIFFICULTIES.includes(difficulty);
+}
+
 // Порядок задач для последовательного прохождения.
 // Номера в заголовках задач («Задача N») соответствуют позиции в этом
 // массиве: менять порядок можно только вместе с перенумерацией заголовков.

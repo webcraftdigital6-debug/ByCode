@@ -170,13 +170,16 @@ async function validateMinMax(ws: Blockly.WorkspaceSvg): Promise<{ ok: boolean; 
   const lines = getVisibleOutputLines();
   const hasMin = lines.some((l) => /min\s*[:=]\s*1/i.test(l) || l.trim() === "1");
   const hasMax = lines.some((l) => /max\s*[:=]\s*9/i.test(l) || l.trim() === "9");
-  const ok = hasMin && hasMax;
 
   let usedMathOnList = false;
+  let usedListCreate = false;
   let usedMin = false;
   let usedMax = false;
+  let hasPrint = false;
   const blocks = getNonShadowBlocks(ws);
   for (const b of blocks) {
+    if ((b as any).type === "lists_create_with") usedListCreate = true;
+    if ((b as any).type === "text_print" || (b as any).type === "add_text") hasPrint = true;
     if ((b as any).type === "math_on_list") {
       usedMathOnList = true;
       // в разных версиях Blockly используется поле OP или MODE
@@ -189,11 +192,15 @@ async function validateMinMax(ws: Blockly.WorkspaceSvg): Promise<{ ok: boolean; 
     }
   }
 
+  const codeMode = typedCodeMode(ws);
+  const ok = hasMin && hasMax && (codeMode || (usedListCreate && usedMin && usedMax && hasPrint));
+
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    if (usedMathOnList && usedMin && usedMax && count <= 8) stars = 3;
-    else if (count <= 10) stars = 2;
+    // Эталон: список + два math_on_list + два текстовых вывода = 10 блоков.
+    if (usedMathOnList && usedMin && usedMax && count <= 10) stars = 3;
+    else if (usedMathOnList) stars = 2;
     else stars = 1;
   }
   return { ok, stars };

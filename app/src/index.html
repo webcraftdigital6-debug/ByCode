@@ -2671,6 +2671,8 @@
               aria-label="Как пользоваться">
               <span id="onboardingReplayBtnText">🧭 Обучение</span>
             </button>
+            <div id="storageIndicator" class="import-button" role="status" aria-live="polite"
+              title="Активное хранилище">Локально</div>
           </div>
         </div>
       </div>
@@ -2898,9 +2900,9 @@
           <div class="task-criteria">
             <span id="taskStarsCriteriaLabel">Критерии звёзд:</span>
             <ul>
-              <li id="taskStarsCriteriaOptimal">★★★ — оптимально (минимум блоков)</li>
-              <li id="taskStarsCriteriaGood">★★ — хорошо</li>
-              <li id="taskStarsCriteriaCorrect">★ — решение верное</li>
+              <li id="taskStarsCriteriaOptimal">★★★ — использована конструкция из условия без лишних блоков</li>
+              <li id="taskStarsCriteriaGood">★★ — верно, но есть лишние блоки или упущен приём из подсказки</li>
+              <li id="taskStarsCriteriaCorrect">★ — вывод совпал с ожидаемым</li>
             </ul>
           </div>
           <button id="checkTaskBtn" class="btn primary" style="margin-top:8px;">Проверить решение</button>

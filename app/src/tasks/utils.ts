@@ -24,6 +24,42 @@ export function getVarFieldText(b: any): string {
   }
 }
 
+/**
+ * Число из входа блока. `getInputTargetBlock` возвращает и обычный блок,
+ * и shadow-блок, поэтому числа, вписанные прямо в поля «+ − × ÷», тоже видны.
+ * Это важно для задач, где ученик заполняет поля, а не тащит отдельные
+ * блоки чисел.
+ */
+export function getInputNumber(block: any, inputName: string): number | null {
+  try {
+    const target =
+      typeof block?.getInputTargetBlock === "function"
+        ? block.getInputTargetBlock(inputName)
+        : null;
+    if (!target || (target as any).type !== "math_number") return null;
+    const raw =
+      typeof (target as any).getFieldValue === "function"
+        ? (target as any).getFieldValue("NUM")
+        : undefined;
+    if (raw === undefined || raw === null) return null;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Текстовое значение поля блока (например, имя переменной или режим). */
+export function getFieldText(block: any, fieldName: string): string {
+  try {
+    const value =
+      typeof block?.getFieldValue === "function" ? block.getFieldValue(fieldName) : undefined;
+    return value === undefined || value === null ? "" : String(value);
+  } catch {
+    return "";
+  }
+}
+
 export function tryGetAssignedNumber(setBlock: any): number | null {
   try {
     const target =

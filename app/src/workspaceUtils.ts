@@ -2,7 +2,9 @@
 export function getNonShadowBlocks(ws: any): any[] {
   try {
     if (!ws || typeof ws.getAllBlocks !== "function") return [];
-    return ws.getAllBlocks(false).filter((b: any) => !b?.isShadow?.());
+    return ws
+      .getAllBlocks(false)
+      .filter((b: any) => !b?.isShadow?.() && b?.isEnabled?.() !== false);
   } catch {
     return [];
   }

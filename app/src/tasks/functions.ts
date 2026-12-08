@@ -30,14 +30,17 @@ async function validateFirstFunction(
   }
 
   const count = countNonShadowBlocks(ws);
+  const codeMode = typedCodeMode(ws);
+  const structureOk = usedDef && callCount >= 2 && printInsideDef && hasPrint;
+  const accepted = ok && (codeMode || structureOk);
   let stars = 0;
-  if (ok) {
-    if (usedDef && callCount >= 2 && printInsideDef && count <= 10) stars = 3;
-    else if (usedDef && callCount >= 1 && hasPrint && count <= 14) stars = 2;
+  if (accepted) {
+    if (structureOk && count <= 10) stars = 3;
+    else if (usedDef && callCount >= 1 && hasPrint) stars = 2;
     else stars = 1;
   }
 
-  return { ok, stars };
+  return { ok: accepted, stars };
 }
 
 async function validateFunctionWithParam(
@@ -79,15 +82,17 @@ async function validateFunctionWithParam(
   }
 
   const count = countNonShadowBlocks(ws);
+  const codeMode = typedCodeMode(ws);
+  const structureOk = usedDef && callWithArg && usedJoin && printInsideDef && callCount >= 2;
+  const accepted = ok && (codeMode || structureOk);
   let stars = 0;
-  if (ok) {
-    if (usedDef && callWithArg && usedJoin && printInsideDef && callCount >= 2 && count <= 12)
-      stars = 3;
-    else if (usedDef && callCount >= 2 && count <= 18) stars = 2;
+  if (accepted) {
+    if (structureOk && count <= 12) stars = 3;
+    else if (usedDef && callCount >= 2) stars = 2;
     else stars = 1;
   }
 
-  return { ok, stars };
+  return { ok: accepted, stars };
 }
 
 async function validateFunctionReturn(
@@ -125,14 +130,17 @@ async function validateFunctionReturn(
   }
 
   const count = countNonShadowBlocks(ws);
+  const codeMode = typedCodeMode(ws);
+  const structureOk = usedDefReturn && returnAttached && callReturnCount >= 1;
+  const accepted = ok && (codeMode || structureOk);
   let stars = 0;
-  if (ok) {
-    if (usedDefReturn && returnAttached && callReturnCount >= 1 && count <= 11) stars = 3;
-    else if (usedDefReturn && callReturnCount >= 1 && count <= 16) stars = 2;
+  if (accepted) {
+    if (structureOk && usedArith && count <= 11) stars = 3;
+    else if (usedDefReturn && callReturnCount >= 1) stars = 2;
     else stars = 1;
   }
 
-  return { ok, stars };
+  return { ok: accepted, stars };
 }
 
 /**

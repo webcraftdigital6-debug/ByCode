@@ -4,6 +4,7 @@ import { countNonShadowBlocks, getNonShadowBlocks } from "../workspaceUtils";
 import {
   getVisibleOutputLines,
   getVarFieldText,
+  getInputNumber,
   tryGetAssignedNumber,
   escapeRe,
   typedCodeMode,
@@ -20,18 +21,13 @@ async function validateVarMyAge(
   const nonShadowBlocks = getNonShadowBlocks(ws);
 
   let assignedValue: string | null = null;
-  let hasSetVar = false;
-  let hasGetVar = false;
+  let hasSetMyAge = false;
+  let hasGetMyAge = false;
   let hasPrint = false;
   for (const b of nonShadowBlocks) {
     const t = (b as any).type;
-    if (
-      t === "variables_set" ||
-      t === "let_variable" ||
-      t === "py_variable" ||
-      t === "lua_local_variable"
-    ) {
-      hasSetVar = true;
+    if (t === "variables_set" && getVarFieldText(b) === "myAge") {
+      hasSetMyAge = true;
       try {
         const target =
           typeof (b as any).getInputTargetBlock === "function"
@@ -46,13 +42,8 @@ async function validateVarMyAge(
         }
       } catch {}
     }
-    if (
-      t === "variables_get" ||
-      t === "let_variable_get" ||
-      t === "py_variable_get" ||
-      t === "lua_local_variable_get"
-    ) {
-      hasGetVar = true;
+    if (t === "variables_get" && getVarFieldText(b) === "myAge") {
+      hasGetMyAge = true;
     }
     if (t === "text_print" || t === "add_text") {
       hasPrint = true;
@@ -73,13 +64,13 @@ async function validateVarMyAge(
   const outputOk = codeMode
     ? lines.some(plausibleAgeLine)
     : valueRe !== null && lines.some((l) => valueRe.test(l));
-  const ok = outputOk && (codeMode || hasSetVar);
+  const ok = outputOk && (codeMode || (hasSetMyAge && hasGetMyAge && hasPrint));
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    if (hasSetVar && hasGetVar && hasPrint && assignedValue && count <= 5) stars = 3;
-    else if ((hasPrint || hasGetVar) && count <= 8) stars = 2;
+    if (hasSetMyAge && hasGetMyAge && hasPrint && assignedValue && count <= 5) stars = 3;
+    else if (hasSetMyAge && hasGetMyAge) stars = 2;
     else stars = 1;
   }
   return { ok, stars };
@@ -95,11 +86,10 @@ async function validateCalcSum(
 
   let aVal: number | null = null;
   let bVal: number | null = null;
-  let setVarsCount = 0;
-  let getVarsCount = 0;
-  let hasSetAnySumLike = false;
+  let hasSetSum = false;
+  let hasGetSum = false;
   let hasPrint = false;
-  let hasSumExpression = false;
+  let hasSumFromAandB = false;
 
   for (const b of nonShadowBlocks) {
     const t = (b as any).type;
@@ -108,16 +98,11 @@ async function validateCalcSum(
       if (name === "a") {
         const n = tryGetAssignedNumber(b);
         if (n !== null) aVal = n;
-        setVarsCount += 1;
-      }
-      if (name === "b") {
+      } else if (name === "b") {
         const n = tryGetAssignedNumber(b);
         if (n !== null) bVal = n;
-        setVarsCount += 1;
-      }
-      if (name === "sum" || name === "total" || name === "result") {
-        hasSetAnySumLike = true;
-        setVarsCount += 1;
+      } else if (name === "sum" || name === "total" || name === "result") {
+        hasSetSum = true;
         try {
           const valueBlock =
             typeof (b as any).getInputTargetBlock === "function"
@@ -128,22 +113,29 @@ async function validateCalcSum(
               typeof (valueBlock as any).getFieldValue === "function"
                 ? (valueBlock as any).getFieldValue("OP")
                 : undefined;
-            if (op === "ADD") hasSumExpression = true;
+            if (op === "ADD") {
+              const left =
+                typeof (valueBlock as any).getInputTargetBlock === "function"
+                  ? (valueBlock as any).getInputTargetBlock("A")
+                  : null;
+              const right =
+                typeof (valueBlock as any).getInputTargetBlock === "function"
+                  ? (valueBlock as any).getInputTargetBlock("B")
+                  : null;
+              const isVar = (x: any, name: string) =>
+                x && (x as any).type === "variables_get" && getVarFieldText(x) === name;
+              if (
+                (isVar(left, "a") && isVar(right, "b")) ||
+                (isVar(left, "b") && isVar(right, "a"))
+              ) {
+                hasSumFromAandB = true;
+              }
+            }
           }
         } catch {}
       }
-      if (name !== "a" && name !== "b" && name !== "sum" && name !== "total" && name !== "result") {
-        const n = tryGetAssignedNumber(b);
-        if (n !== null) {
-          if (aVal === null) aVal = n;
-          else if (bVal === null) bVal = n;
-        }
-        setVarsCount += 1;
-      }
     }
-    if (t === "variables_get") {
-      getVarsCount += 1;
-    }
+    if (t === "variables_get" && getVarFieldText(b) === "sum") hasGetSum = true;
     if (t === "text_print" || t === "add_text") hasPrint = true;
   }
 
@@ -156,14 +148,14 @@ async function validateCalcSum(
     ? printsBareNumber(lines)
     : valueRe !== null && lines.some((l) => valueRe.test(l));
   const structureOk =
-    setVarsCount >= 2 && getVarsCount >= 1 && (hasSetAnySumLike || hasSumExpression);
+    aVal !== null && bVal !== null && hasSetSum && hasSumFromAandB && hasGetSum && hasPrint;
   const ok = outputOk && (codeMode || structureOk);
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
-    if (hasPrint && count <= 10) stars = 3;
-    else if (count <= 13) stars = 2;
+    if (structureOk && count <= 10) stars = 3;
+    else if (structureOk) stars = 2;
     else stars = 1;
   }
   return { ok, stars };
@@ -185,7 +177,7 @@ async function validateIncCounter(
   for (const b of nonShadowBlocks) {
     const t = (b as any).type;
 
-    if (t === "variables_set") {
+    if (t === "variables_set" && getVarFieldText(b) === "counter") {
       const valueBlock =
         typeof (b as any).getInputTargetBlock === "function"
           ? (b as any).getInputTargetBlock("VALUE")
@@ -213,7 +205,10 @@ async function validateIncCounter(
               ? (valueBlock as any).getInputTargetBlock("B")
               : null;
 
-          const isGetCounter = (x: any) => x && (x as any).type === "variables_get";
+          const isGetCounter = (x: any) =>
+            x &&
+            (x as any).type === "variables_get" &&
+            getVarFieldText(x) === "counter";
           const isOne = (x: any) => {
             if (!x || (x as any).type !== "math_number") return false;
             const raw =
@@ -229,7 +224,7 @@ async function validateIncCounter(
       }
     }
 
-    if (t === "math_change") {
+    if (t === "math_change" && getVarFieldText(b) === "counter") {
       usesMathChange = true;
       try {
         const delta =
@@ -246,21 +241,20 @@ async function validateIncCounter(
       } catch {}
     }
 
-    if (t === "variables_get") hasGetCounter = true;
+    if (t === "variables_get" && getVarFieldText(b) === "counter") hasGetCounter = true;
     if (t === "text_print" || t === "add_text") hasPrint = true;
   }
 
-  const ok =
-    nonShadowBlocks.length === 0
-      ? lines.includes("1")
-      : initOk && incOk && hasGetCounter && hasPrint && lines.includes("1");
+  const codeMode = typedCodeMode(ws);
+  const ok = codeMode
+    ? lines.includes("1")
+    : initOk && incOk && hasGetCounter && hasPrint && lines.includes("1");
 
   const count = countNonShadowBlocks(ws);
   let stars = 0;
   if (ok) {
     if (hasPrint && count <= 7) stars = 3;
-    else if (count <= 10) stars = 2;
-    else stars = 1;
+    else stars = 2;
   }
 
   if (ok && usesMathChange && count <= 6) stars = 3;
@@ -302,23 +296,12 @@ async function validateDiscountCalc(
         const n = tryGetAssignedNumber(b);
         if (n !== null) discountVal = n;
       }
-      if (name !== "price" && name !== "discount") {
-        const n = tryGetAssignedNumber(b);
-        if (n !== null) {
-          if (priceVal === null) priceVal = n;
-          else if (discountVal === null) discountVal = n;
-        }
-      }
     }
 
     if (t === "variables_get") {
       const name = getVarFieldText(b);
       if (name === "price") hasGetPrice = true;
       if (name === "discount") hasGetDiscount = true;
-      if (name !== "price" && name !== "discount") {
-        hasGetPrice = true;
-        hasGetDiscount = true;
-      }
     }
 
     if (t === "math_arithmetic") {
@@ -329,17 +312,11 @@ async function validateDiscountCalc(
             : undefined;
         if (op === "MINUS") usedMinus = true;
         if (op === "MULTIPLY") usedMultiply = true;
-        if (op === "DIVIDE") usedDivide = true;
-      } catch {}
-    }
-
-    if (t === "math_number") {
-      try {
-        const raw =
-          typeof (b as any).getFieldValue === "function"
-            ? (b as any).getFieldValue("NUM")
-            : undefined;
-        if (String(raw).trim() === "100") usedPercentConst = true;
+        if (op === "DIVIDE") {
+          usedDivide = true;
+          // 100 обычно вписано прямо в поле делителя — это shadow-блок.
+          if (getInputNumber(b, "B") === 100) usedPercentConst = true;
+        }
       } catch {}
     }
 
@@ -363,9 +340,10 @@ async function validateDiscountCalc(
   const codeMode = typedCodeMode(ws);
   const outputOk = codeMode ? printsBareNumber(lines) : hasExpectedInOutput;
   const structureOk =
-    (hasSetPrice || priceVal !== null) &&
-    (hasSetDiscount || discountVal !== null) &&
-    (hasGetPrice || hasGetDiscount) &&
+    hasSetPrice &&
+    hasSetDiscount &&
+    hasGetPrice &&
+    hasGetDiscount &&
     hasPrint &&
     expected !== null;
   const ok = outputOk && (codeMode || structureOk);
@@ -375,8 +353,7 @@ async function validateDiscountCalc(
   if (ok) {
     const usedFormulaHints = usedMinus && usedMultiply && usedDivide && usedPercentConst;
     if (usedFormulaHints && count <= 14) stars = 3;
-    else if (count <= 18) stars = 2;
-    else stars = 1;
+    else stars = 2;
   }
   return { ok, stars };
 }
@@ -450,8 +427,8 @@ export const variablesTasks: Pick<
       lang === "ru" ? "Задача 3: Моя первая переменная" : "Task 3: My first variable",
     description: (lang) =>
       lang === "ru"
-        ? "Создайте переменную с именем <strong>myAge</strong> и сохраните в неё число. Затем выведите значение этой переменной в окно вывода.<br><br><strong>Откуда брать блоки:</strong> в разделе <strong>«Переменные»</strong> нажмите <strong>«Создать переменную…»</strong> и введите myAge — оттуда же берите блок <strong>«присвоить myAge = …»</strong> и вставляйте в него число. Для вывода возьмите <strong>«Вывести … цвет …»</strong> из раздела <strong>«Текст»</strong> и вложите в него переменную <strong>myAge</strong>.<br><br><strong>Пример:</strong> вы устанавливаете значение <strong>10</strong>, и в окне вывода появляется <strong>10</strong>.<br><br><strong>Дополнительно (для исследования):</strong> после того как получилось, попробуйте изменить число в переменной или создать новую переменную с другим именем (например, <strong>birthYear</strong>) и вывести её."
-        : "Create a variable named <strong>myAge</strong> and store a number in it. Then print the value of this variable to the output.<br><br><strong>Where to get the blocks:</strong> in the <strong>“Variables”</strong> category press <strong>“Create variable…”</strong> and type myAge — the same category holds the <strong>“set myAge to …”</strong> block, where you put the number. To print, take <strong>“Print … color …”</strong> from the <strong>“Text”</strong> category and put the <strong>myAge</strong> variable inside it.<br><br><strong>Example:</strong> you set it to <strong>10</strong>, and the output shows <strong>10</strong>.<br><br><strong>Bonus (explore):</strong> after it works, try changing the number or creating a new variable with another name (e.g. <strong>birthYear</strong>) and printing it.",
+        ? "Создайте переменную с именем <strong>myAge</strong> и сохраните в неё число. Затем выведите значение этой переменной в окно вывода.<br><br><strong>Откуда брать блоки:</strong> в разделе <strong>«Переменные»</strong> нажмите <strong>«Создать переменную…»</strong> и введите myAge — оттуда же берите блок <strong>«присвоить myAge = …»</strong> и вставляйте в него число. Для вывода возьмите <strong>«Вывести … цвет …»</strong> из раздела <strong>«Текст»</strong> и вложите в него переменную <strong>myAge</strong>.<br><br><strong>Пример:</strong> вы устанавливаете значение <strong>10</strong>, и в окне вывода появляется <strong>10</strong>.<br><br><strong>Дополнительно (для исследования):</strong> после того как получилось, попробуйте изменить число в myAge — вывод должен измениться вместе с ним. Проверка задачи ждёт переменную с именем <strong>myAge</strong>."
+        : "Create a variable named <strong>myAge</strong> and store a number in it. Then print the value of this variable to the output.<br><br><strong>Where to get the blocks:</strong> in the <strong>“Variables”</strong> category press <strong>“Create variable…”</strong> and type myAge — the same category holds the <strong>“set myAge to …”</strong> block, where you put the number. To print, take <strong>“Print … color …”</strong> from the <strong>“Text”</strong> category and put the <strong>myAge</strong> variable inside it.<br><br><strong>Example:</strong> you set it to <strong>10</strong>, and the output shows <strong>10</strong>.<br><br><strong>Дополнительно (для исследования):</strong> after it works, try changing the number in myAge — the output should change with it. Validation expects the variable to be named <strong>myAge</strong>.",
     hint: (lang) =>
       lang === "ru"
         ? "Пошаговое решение:\n1. В категории «Переменные» нажмите «Создать переменную…» и введите имя myAge.\n2. Перетащите блок «присвоить myAge = …» и вставьте в него число (например, 10).\n3. Перетащите блок «Вывести … цвет …» (Текст) и вложите в него переменную myAge.\n4. Нажмите «▶», затем «Проверить решение»."
